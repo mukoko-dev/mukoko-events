@@ -189,17 +189,6 @@ const DEFAULT_CATEGORIES: Category[] = [
   },
 ];
 
-// Suggested cities only — a shortcut in the location picker, never an
-// allow-list. Any city in any country can be typed in (see ManualCityFields).
-const DEFAULT_CITIES = [
-  { addressLocality: "Harare", addressCountry: "Zimbabwe" },
-  { addressLocality: "Bulawayo", addressCountry: "Zimbabwe" },
-  { addressLocality: "Cape Town", addressCountry: "South Africa" },
-  { addressLocality: "Johannesburg", addressCountry: "South Africa" },
-  { addressLocality: "Nairobi", addressCountry: "Kenya" },
-  { addressLocality: "Lagos", addressCountry: "Nigeria" },
-];
-
 const mineralThemeList = mineralThemeIds.map((id) => {
   const theme = mineralThemes[id];
   return {
@@ -294,14 +283,16 @@ export default function CreateEventForm() {
   const [isFree, setIsFree] = useState(true);
   const [ticketUrl, setTicketUrl] = useState("");
 
-  // Category + city catalogs. Seeded from the static fallback for instant
-  // render, then replaced by the live Mongo-backed catalog (/api/categories,
-  // /api/cities) once it loads. The static lists keep the form offline-safe.
+  // Category + city catalogs. Categories are seeded from the static fallback
+  // for instant render, then replaced by the live Mongo-backed catalog once it
+  // loads. Suggested cities come only from data (cities with published
+  // events): no hardcoded regional list. They are a shortcut in the location
+  // picker, never an allow-list; any city in any country can be typed in
+  // (see ManualCityFields).
   const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
-  const [cities, setCities] =
-    useState<{ addressLocality: string; addressCountry: string }[]>(
-      DEFAULT_CITIES,
-    );
+  const [cities, setCities] = useState<
+    { addressLocality: string; addressCountry: string }[]
+  >([]);
 
   useEffect(() => {
     let cancelled = false;
