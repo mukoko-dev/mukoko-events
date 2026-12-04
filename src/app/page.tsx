@@ -99,7 +99,7 @@ const HOME_JSON_LD = {
       url: SITE_URL,
       logo: `${SITE_URL}/icon-512.png`,
       description:
-        "Mukoko Events is a community events discovery and management platform connecting communities across Africa. A Mukoko product.",
+        "Mukoko Events is a community events discovery and management platform built in Africa and open to communities everywhere. A Mukoko product.",
       parentOrganization: {
         "@type": "Organization",
         name: "Mukoko",
