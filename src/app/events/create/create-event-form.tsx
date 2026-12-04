@@ -4,17 +4,26 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import {
   Clock,
-  MapPin,
   Globe,
   Lock,
   ChevronDown,
   AlignLeft,
   AlertCircle,
   ChevronLeft,
+  SlidersHorizontal,
 } from "lucide-react";
 import { uploadMedia, getMediaUrl, type Category } from "@/lib/api";
 import { getCategoriesAction, getCitiesAction } from "@/app/actions/discovery";
 import { createEvent as createEventAction } from "@/app/actions/events";
+import { updateMyProfile } from "@/app/actions/profile";
+import { useAuth } from "@/components/auth/auth-context";
+import {
+  validateEssentials,
+  endTimeAfter,
+  inferCategoryId,
+  meetingPlatformFromUrl,
+  type LocationMode,
+} from "@/lib/event-quick-create";
 import {
   getMyCalendarsAction,
   type MyCalendarSummary,
@@ -45,9 +54,18 @@ import { ThemeSelector } from "./theme-selector";
 import { EventOptionsCard } from "./event-options-card";
 import { FormFieldRow } from "./form-field-row";
 import { PublishBar } from "@/components/ui/nyuchi-create-listing";
-import { NyuchiSuccessScreen } from "@/components/ui/nyuchi-success-screen";
 import { WizardStepIndicator } from "./wizard-step-indicator";
 import { HostModePicker, type HostMode } from "./host-mode-picker";
+import { WherePicker } from "./where-picker";
+
+/**
+ * Quick create is the default: name, when, where, publish. "More options"
+ * opens the full three-step wizard (cover, theme, category, description,
+ * host, calendar, visibility, approval, tickets, capacity) with everything
+ * typed so far carried over. Either way, everything optional can be added
+ * after publishing from the event's manage page.
+ */
+type FormMode = "quick" | "full";
 
 type WizardStep = 1 | 2 | 3;
 const STEPS: { id: WizardStep; label: string }[] = [
@@ -217,10 +235,23 @@ function isValidUrl(url: string): boolean {
   }
 }
 
+/** Today as a local `yyyy-mm-dd`, the earliest date the picker offers. */
+function todayLocal(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 export default function CreateEventForm() {
   const router = useRouter();
+  const { user, refreshUser } = useAuth();
   const errorRef = useRef<HTMLDivElement>(null);
+  const [mode, setMode] = useState<FormMode>("quick");
   const [step, setStep] = useState<WizardStep>(1);
+  // A WorkOS account without a name would publish as "My gatherings" (the
+  // default host entity takes the person's name). Ask for it inline, on the
+  // same screen, instead of a separate gate before the form.
+  const needsName = !user?.name || user.name === "User";
+  const [hostName, setHostName] = useState("");
   const [selectedTheme, setSelectedTheme] = useState(0);
   const [visibility, setVisibility] = useState<"public" | "private">("public");
   const [eventName, setEventName] = useState("");
@@ -228,11 +259,6 @@ export default function CreateEventForm() {
   const [submitting, setSubmitting] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [created, setCreated] = useState<{
-    id: string;
-    name: string;
-    shortCode?: string;
-  } | null>(null);
 
   // Hosting (step 3)
   const [hostMode, setHostMode] = useState<HostMode>("person");
@@ -270,11 +296,15 @@ export default function CreateEventForm() {
   // online event or one with no location yet falls back to the organiser's
   // own browser timezone.
   const [selectedTimezone, setSelectedTimezone] = useState<string | null>(null);
-  const [isOnline, setIsOnline] = useState(false);
+  // In person (a place), online (a link), or to be announced.
+  const [locationMode, setLocationMode] = useState<LocationMode>("venue");
+  const isOnline = locationMode === "online";
+  const setIsOnline = (online: boolean) =>
+    setLocationMode(online ? "online" : "venue");
   const [meetingUrl, setMeetingUrl] = useState("");
   const [meetingPlatform, setMeetingPlatform] = useState<
     "zoom" | "google_meet" | "teams" | "other"
-  >("zoom");
+  >("other");
 
   // Date/Time
   const [eventDate, setEventDate] = useState("");
@@ -398,21 +428,27 @@ export default function CreateEventForm() {
     });
   };
 
+  // Only the essentials block publishing: name, date/time, where. Category,
+  // cover, description, capacity and tickets all have defaults (see
+  // src/lib/event-quick-create.ts) and can be added after publishing.
   const validateStep = useCallback(
     (target: WizardStep): string | null => {
       if (target >= 1) {
-        if (!eventName.trim()) return "Event name is required";
-        if (!category) return "Please select a category for your event";
+        if (needsName && hostName.trim().length < 2)
+          return "Add your name so guests know who is hosting";
+        if (!eventName.trim()) return "Give your event a name";
       }
       if (target >= 2) {
-        if (!eventDate) return "Please select a date and time for your event";
-        if (endTime <= startTime) return "End time must be after start time";
-        if (!isOnline && (!venue || !selectedCity))
-          return "Please add a location or mark as online event";
-        if (isOnline && !meetingUrl.trim())
-          return "Please add a meeting URL for your online event";
-        if (isOnline && meetingUrl.trim() && !isValidUrl(meetingUrl.trim()))
-          return "Please enter a valid meeting URL (e.g., https://zoom.us/j/...)";
+        const essentials = validateEssentials({
+          name: eventName,
+          eventDate,
+          startTime,
+          endTime,
+          locationMode,
+          venue,
+          meetingUrl,
+        });
+        if (essentials) return essentials;
       }
       if (target >= 3) {
         if (capacity !== null && capacity < 1)
@@ -429,14 +465,14 @@ export default function CreateEventForm() {
       return null;
     },
     [
+      needsName,
+      hostName,
       eventName,
-      category,
       eventDate,
       endTime,
       startTime,
-      isOnline,
+      locationMode,
       venue,
-      selectedCity,
       meetingUrl,
       capacity,
       isFree,
@@ -458,11 +494,22 @@ export default function CreateEventForm() {
 
   const goBack = () => {
     setError(null);
-    if (step === 1) {
+    if (mode === "quick" || step === 1) {
       router.back();
     } else {
       setStep(((step as number) - 1) as WizardStep);
     }
+  };
+
+  const openFullForm = () => {
+    setError(null);
+    setStep(1);
+    setMode("full");
+  };
+
+  const backToQuick = () => {
+    setError(null);
+    setMode("quick");
   };
 
   const handleSubmit = async () => {
@@ -476,6 +523,13 @@ export default function CreateEventForm() {
     setError(null);
 
     try {
+      // Save the host's name first so the host entity created with their
+      // first event carries it (see ensureHostEntityForPerson).
+      if (needsName) {
+        await updateMyProfile({ name: hostName.trim() });
+        await refreshUser();
+      }
+
       // Cover image upload is best-effort — if it fails, fall back to the
       // selected gradient cover rather than blocking publishing.
       let uploadedCoverImageUrl: string | undefined;
@@ -498,26 +552,32 @@ export default function CreateEventForm() {
       );
       const isoEnd = zonedTimeToUtcIso(eventDate, endTime, effectiveTimezone);
 
+      // In person with a place, or "to be announced" (no venue fields sent).
+      const atVenue = locationMode === "venue";
       const result = await createEventAction({
         name: eventName.trim(),
         description: description.trim(),
         startDate: isoStart,
         endDate: isoEnd,
-        category: category || null,
+        // No category picked: guess one from the title against the live
+        // catalogue, else leave it for the "Make it better" checklist.
+        category: category || inferCategoryId(eventName, categories) || null,
         keywords: tags,
         image: uploadedCoverImageUrl ?? null,
         coverGradient: uploadedCoverImageUrl
           ? null
           : mineralThemeList[selectedTheme].gradient,
         isOnline,
-        venue: venue.trim(),
-        streetAddress: address.trim(),
-        placeId,
-        addressLocality: selectedCity?.addressLocality,
-        addressCountry: selectedCity?.addressCountry,
-        timezone: isOnline ? null : selectedTimezone,
+        venue: atVenue ? venue.trim() : "",
+        streetAddress: atVenue ? address.trim() : "",
+        placeId: atVenue ? placeId : null,
+        addressLocality: atVenue ? selectedCity?.addressLocality : undefined,
+        addressCountry: atVenue ? selectedCity?.addressCountry : undefined,
+        timezone: atVenue ? selectedTimezone : null,
         meetingUrl: isOnline ? meetingUrl.trim() : null,
-        meetingPlatform: isOnline ? meetingPlatform : null,
+        meetingPlatform: isOnline
+          ? (meetingPlatformFromUrl(meetingUrl) ?? meetingPlatform)
+          : null,
         maximumAttendeeCapacity: capacity,
         isFree,
         ticketUrl: !isFree && ticketUrl.trim() ? ticketUrl.trim() : null,
@@ -529,52 +589,104 @@ export default function CreateEventForm() {
       });
 
       setFormTouched(false);
-      setCreated({
-        id: result.id,
-        name: eventName.trim() || "Your event",
-        shortCode: result.event?.shortCode,
+      console.info("[mukoko] event published", {
+        eventId: result.id,
+        mode,
       });
+      // Land on the manage overview: "you're live" + the optional
+      // "Make it better" checklist for everything that was deferred.
+      router.push(`/events/${result.id}/manage?published=1`);
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
           : "Failed to create event. Please try again.",
       );
-    } finally {
+      // Only re-enable on failure; on success the page is navigating away.
       setSubmitting(false);
+    } finally {
       setUploading(false);
     }
   };
 
   const publishLabel = uploading
     ? "Uploading image…"
-    : step < 3
+    : mode === "full" && step < 3
       ? "Continue"
       : "Publish event";
 
-  if (created) {
-    return (
-      <div className="max-w-150 mx-auto px-4 py-12">
-        <NyuchiSuccessScreen
-          title="Event published!"
-          message={`${created.name} is live. Share it with your community to start getting RSVPs.`}
-          primaryAction={{
-            label: "View event",
-            onClick: () =>
-              router.push(
-                created.shortCode
-                  ? `/e/${created.shortCode}`
-                  : `/events/${created.id}`,
-              ),
-          }}
-          secondaryAction={{
-            label: "My events",
-            onClick: () => router.push("/my-events"),
-          }}
-        />
-      </div>
-    );
-  }
+  const venueDetail = selectedCity
+    ? `${selectedCity.addressLocality}, ${selectedCity.addressCountry}`
+    : address;
+
+  const hostNameField = needsName ? (
+    <div className="mb-4">
+      <label
+        htmlFor="create-event-host-name"
+        className="block text-sm font-medium text-foreground mb-1.5"
+      >
+        Your name
+      </label>
+      <Input
+        id="create-event-host-name"
+        type="text"
+        autoComplete="name"
+        value={hostName}
+        onChange={(e) => {
+          setHostName(e.target.value);
+          touchForm();
+        }}
+        placeholder="Shown to guests as the host"
+        aria-required="true"
+        className="w-full"
+      />
+    </div>
+  ) : null;
+
+  const eventNameField = (
+    <div className="mb-4">
+      <label
+        htmlFor="create-event-name"
+        className="block text-sm font-medium text-foreground mb-1.5"
+      >
+        Event name
+      </label>
+      <Input
+        id="create-event-name"
+        type="text"
+        inputMode="text"
+        autoCapitalize="words"
+        enterKeyHint="next"
+        value={eventName}
+        onChange={(e) => {
+          setEventName(e.target.value);
+          touchForm();
+        }}
+        placeholder="e.g. Harare Tech Meetup"
+        aria-required="true"
+        className="w-full h-auto text-xl font-semibold bg-surface text-foreground rounded-xl border border-border px-4 py-3 shadow-xs placeholder:text-text-tertiary placeholder:font-normal focus-visible:ring-2 focus-visible:ring-ring/50"
+      />
+    </div>
+  );
+
+  const wherePicker = (
+    <WherePicker
+      mode={locationMode}
+      onModeChange={(m) => {
+        setLocationMode(m);
+        touchForm();
+        if (m === "venue" && !venue) setShowLocationModal(true);
+      }}
+      venue={venue}
+      venueDetail={venueDetail}
+      onChooseVenue={() => setShowLocationModal(true)}
+      meetingUrl={meetingUrl}
+      onMeetingUrlChange={(v) => {
+        setMeetingUrl(v);
+        touchForm();
+      }}
+    />
+  );
 
   return (
     // Full-bleed SOLID surface behind the whole wizard so nothing (page washes,
@@ -583,9 +695,121 @@ export default function CreateEventForm() {
     <div className="min-h-dvh bg-background">
       <div className="max-w-150 mx-auto px-4 pb-28">
         <div className="mt-2 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
-          <WizardStepIndicator currentStep={step} steps={STEPS} />
+          {mode === "quick" && (
+            <section aria-label="Create an event" data-slot="quick-create">
+              <p className="text-sm text-text-secondary mb-4">
+                Three things and you are live. Add a cover, description,
+                category, tickets and more after publishing.
+              </p>
 
-          {step === 1 && (
+              {hostNameField}
+              {eventNameField}
+
+              <fieldset className="mb-4">
+                <legend className="text-sm font-medium text-foreground mb-1.5">
+                  When is it?
+                </legend>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1.4fr_1fr_1fr]">
+                  <div>
+                    <label
+                      htmlFor="quick-date"
+                      className="block text-sm text-text-secondary mb-1"
+                    >
+                      Date
+                    </label>
+                    <Input
+                      id="quick-date"
+                      type="date"
+                      min={todayLocal()}
+                      value={eventDate}
+                      onChange={(e) => {
+                        setEventDate(e.target.value);
+                        touchForm();
+                      }}
+                      aria-required="true"
+                      className="w-full [color-scheme:light_dark]"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 sm:contents">
+                    <div>
+                      <label
+                        htmlFor="quick-start"
+                        className="block text-sm text-text-secondary mb-1"
+                      >
+                        Starts
+                      </label>
+                      <Input
+                        id="quick-start"
+                        type="time"
+                        value={startTime}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          setStartTime(next);
+                          setEndTime((end) => endTimeAfter(next, end));
+                          touchForm();
+                        }}
+                        aria-required="true"
+                        className="w-full [color-scheme:light_dark]"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="quick-end"
+                        className="block text-sm text-text-secondary mb-1"
+                      >
+                        Ends
+                      </label>
+                      <Input
+                        id="quick-end"
+                        type="time"
+                        value={endTime}
+                        onChange={(e) => {
+                          setEndTime(e.target.value);
+                          touchForm();
+                        }}
+                        className="w-full [color-scheme:light_dark]"
+                      />
+                    </div>
+                  </div>
+                </div>
+                <p className="mt-1 text-sm text-text-secondary">
+                  Times in {tzLabel}
+                </p>
+              </fieldset>
+
+              {wherePicker}
+
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={openFullForm}
+                className="mt-4 gap-2 rounded-full"
+              >
+                <SlidersHorizontal className="w-4 h-4" aria-hidden />
+                More options
+              </Button>
+            </section>
+          )}
+
+          {mode === "full" && (
+            <div className="mb-2 flex justify-end">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={backToQuick}
+                className="rounded-full"
+              >
+                Fewer options
+              </Button>
+            </div>
+          )}
+
+          {mode === "full" && (
+            <WizardStepIndicator currentStep={step} steps={STEPS} />
+          )}
+
+          {mode === "full" && step === 1 && (
             <section aria-label="About your event" data-slot="wizard-step-1">
               <CoverImageUpload
                 coverImage={coverImage}
@@ -604,36 +828,12 @@ export default function CreateEventForm() {
               />
 
               <p className="text-sm text-text-secondary mb-3">
-                What are we gathering for? Give it a name, pick a category, and
-                add the story.
+                What are we gathering for? Only the name is needed here; the
+                cover, theme, category and story are optional.
               </p>
 
-              <div className="mb-4">
-                <label
-                  htmlFor="create-event-name"
-                  className="block text-sm font-medium text-foreground mb-1.5"
-                >
-                  Event name{" "}
-                  <span className="text-red-500" aria-hidden>
-                    *
-                  </span>
-                </label>
-                <Input
-                  id="create-event-name"
-                  type="text"
-                  inputMode="text"
-                  autoCapitalize="words"
-                  enterKeyHint="next"
-                  value={eventName}
-                  onChange={(e) => {
-                    setEventName(e.target.value);
-                    touchForm();
-                  }}
-                  placeholder="e.g. Harare Tech Meetup"
-                  aria-required="true"
-                  className="w-full h-auto text-xl font-semibold bg-surface text-foreground rounded-xl border border-border px-4 py-3 shadow-xs placeholder:text-text-tertiary placeholder:font-normal focus-visible:ring-2 focus-visible:ring-ring/50"
-                />
-              </div>
+              {hostNameField}
+              {eventNameField}
 
               <FormFieldRow
                 icon={
@@ -675,7 +875,7 @@ export default function CreateEventForm() {
             </section>
           )}
 
-          {step === 2 && (
+          {mode === "full" && step === 2 && (
             <section aria-label="When and where" data-slot="wizard-step-2">
               <p className="text-sm text-text-secondary mb-3">
                 Pick a moment and a place. Online and in-person are both
@@ -698,39 +898,11 @@ export default function CreateEventForm() {
                 </div>
               </FormFieldRow>
 
-              <FormFieldRow
-                icon={<MapPin className="w-5 h-5" />}
-                onClick={() => setShowLocationModal(true)}
-                className="mb-2"
-              >
-                {venue || isOnline ? (
-                  <>
-                    <div className="font-medium">
-                      {isOnline ? "Online Event" : venue}
-                    </div>
-                    <div className="text-sm text-text-tertiary">
-                      {isOnline
-                        ? "Virtual event"
-                        : selectedCity
-                          ? `${selectedCity.addressLocality}, ${selectedCity.addressCountry}`
-                          : address}
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="font-medium text-text-secondary">
-                      Add Event Location
-                    </div>
-                    <div className="text-sm text-text-tertiary">
-                      Offline location or virtual link
-                    </div>
-                  </>
-                )}
-              </FormFieldRow>
+              <div className="mt-3">{wherePicker}</div>
             </section>
           )}
 
-          {step === 3 && (
+          {mode === "full" && step === 3 && (
             <section aria-label="Hosting" data-slot="wizard-step-3">
               <p className="text-sm text-text-secondary mb-3">
                 Tell people who&apos;s holding this gathering and how it&apos;s
@@ -848,7 +1020,7 @@ export default function CreateEventForm() {
           label={publishLabel}
           loading={submitting}
           disabled={submitting || uploading}
-          onPublish={step < 3 ? goNext : handleSubmit}
+          onPublish={mode === "full" && step < 3 ? goNext : handleSubmit}
           secondary={
             <Button
               type="button"
@@ -857,7 +1029,9 @@ export default function CreateEventForm() {
               disabled={submitting || uploading}
               className="rounded-full"
               aria-label={
-                step === 1 ? "Cancel and go back" : `Back to step ${step - 1}`
+                mode === "quick" || step === 1
+                  ? "Cancel and go back"
+                  : `Back to step ${step - 1}`
               }
             >
               <ChevronLeft className="w-4 h-4" aria-hidden />
