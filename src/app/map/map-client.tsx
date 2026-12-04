@@ -10,6 +10,7 @@ import { BASE_LAYERS, type BaseLayerId } from "@/lib/map/tiles";
 import { NyuchiPlaceCard } from "@/components/ui/nyuchi-place-card";
 import { categoryToMineral } from "@/lib/category-mineral";
 import { verificationTierCode } from "@/lib/kweli";
+import { eventLatLng, WORLD_VIEW } from "@/lib/map/event-position";
 
 /**
  * Map-first discovery view. Uses OpenStreetMap raster tiles directly (no API
@@ -32,6 +33,8 @@ import { verificationTierCode } from "@/lib/kweli";
 
 interface MapClientProps {
   initialEvents: Event[];
+  /** City centroids keyed by `cityKey(city, country)`, resolved server-side. */
+  cityCentroids?: Record<string, [number, number]>;
 }
 
 // Category → CSS color for pin tinting. Maps the design's terrain-band intent:
@@ -54,56 +57,10 @@ function pinColor(category?: string): string {
   return "var(--nh-lead)";
 }
 
-// Find a representative lat/lng for each event. The Event type doesn't carry
-// coords today; until events.event.place_id is fully wired through the worker
-// we fall back to a coarse city centroid lookup. Returns null when nothing
-// reasonable is available — those events render in the side list only.
-function eventLatLng(ev: Event): [number, number] | null {
-  // First preference: a coords blob on the event itself if the worker ever
-  // surfaces it (currently doesn't; the read is forward-compat).
-  const fromEvent = (ev as unknown as { latitude?: number; longitude?: number })
-    .latitude;
-  if (typeof fromEvent === "number") {
-    return [fromEvent, (ev as unknown as { longitude: number }).longitude];
-  }
-  return cityCentroid(ev.location.addressLocality);
-}
-
-// Small Pan-African city centroid table — sufficient for demoing the
-// terrain-banded view until places.places lat/lng flows through. Add cities
-// as the catalogue grows; the map gracefully drops anything not listed.
-const CITY_CENTROIDS: Record<string, [number, number]> = {
-  Harare: [-17.8252, 31.0335],
-  Bulawayo: [-20.1325, 28.6266],
-  Johannesburg: [-26.2041, 28.0473],
-  "Cape Town": [-33.9249, 18.4241],
-  Pretoria: [-25.7479, 28.2293],
-  Nairobi: [-1.2921, 36.8219],
-  Lagos: [6.5244, 3.3792],
-  Accra: [5.6037, -0.187],
-  Kampala: [0.3476, 32.5825],
-  Dar: [-6.7924, 39.2083],
-  "Dar es Salaam": [-6.7924, 39.2083],
-  Lusaka: [-15.3875, 28.3228],
-  Kigali: [-1.9706, 30.1044],
-  Addis: [9.032, 38.7469],
-  "Addis Ababa": [9.032, 38.7469],
-  Maputo: [-25.9692, 32.5732],
-  Gaborone: [-24.6282, 25.9231],
-  Mbabane: [-26.3054, 31.1367],
-  Windhoek: [-22.5609, 17.0658],
-  Online: [0, 0],
-};
-function cityCentroid(city?: string | null): [number, number] | null {
-  if (!city || city === "Online") return null;
-  const exact = CITY_CENTROIDS[city];
-  if (exact) return exact;
-  // Loose-match for "Harare, Zimbabwe" etc.
-  const first = city.split(",")[0].trim();
-  return CITY_CENTROIDS[first] ?? null;
-}
-
-export function MapClient({ initialEvents }: MapClientProps) {
+export function MapClient({
+  initialEvents,
+  cityCentroids = {},
+}: MapClientProps) {
   const [layer, setLayer] = useState<BaseLayerId>("terrain");
   const [selected, setSelected] = useState<Event | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -125,11 +82,11 @@ export function MapClient({ initialEvents }: MapClientProps) {
     return initialEvents
       .map((ev) => {
         const resolved = resolvedCoords.get(ev.id);
-        const ll = resolved ?? eventLatLng(ev);
+        const ll = resolved ?? eventLatLng(ev, cityCentroids);
         return { ev, ll };
       })
       .filter((e): e is { ev: Event; ll: [number, number] } => e.ll !== null);
-  }, [initialEvents, resolvedCoords]);
+  }, [initialEvents, resolvedCoords, cityCentroids]);
 
   // Resolve real coordinates for any event with a placeId. Runs once on
   // mount (the initial events payload is stable) — when a place row carries
@@ -182,8 +139,10 @@ export function MapClient({ initialEvents }: MapClientProps) {
       if (!mounted || !containerRef.current) return;
 
       const map = L.map(containerRef.current, {
-        center: placedEvents[0]?.ll ?? [-15, 28], // SADC-ish
-        zoom: placedEvents.length > 0 ? 6 : 4,
+        // Centre on the events when any are placed (anywhere in the world);
+        // with none, open on a world view.
+        center: placedEvents[0]?.ll ?? WORLD_VIEW.center,
+        zoom: placedEvents.length > 0 ? 6 : WORLD_VIEW.zoom,
         worldCopyJump: true,
         zoomControl: true,
       });

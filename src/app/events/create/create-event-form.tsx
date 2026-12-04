@@ -48,6 +48,7 @@ import { PublishBar } from "@/components/ui/nyuchi-create-listing";
 import { NyuchiSuccessScreen } from "@/components/ui/nyuchi-success-screen";
 import { WizardStepIndicator } from "./wizard-step-indicator";
 import { HostModePicker, type HostMode } from "./host-mode-picker";
+import { inPersonLocationError, normaliseCity } from "@/lib/event-location";
 
 type WizardStep = 1 | 2 | 3;
 const STEPS: { id: WizardStep; label: string }[] = [
@@ -188,15 +189,6 @@ const DEFAULT_CATEGORIES: Category[] = [
   },
 ];
 
-const DEFAULT_CITIES = [
-  { addressLocality: "Harare", addressCountry: "Zimbabwe" },
-  { addressLocality: "Bulawayo", addressCountry: "Zimbabwe" },
-  { addressLocality: "Cape Town", addressCountry: "South Africa" },
-  { addressLocality: "Johannesburg", addressCountry: "South Africa" },
-  { addressLocality: "Nairobi", addressCountry: "Kenya" },
-  { addressLocality: "Lagos", addressCountry: "Nigeria" },
-];
-
 const mineralThemeList = mineralThemeIds.map((id) => {
   const theme = mineralThemes[id];
   return {
@@ -291,14 +283,16 @@ export default function CreateEventForm() {
   const [isFree, setIsFree] = useState(true);
   const [ticketUrl, setTicketUrl] = useState("");
 
-  // Category + city catalogs. Seeded from the static fallback for instant
-  // render, then replaced by the live Mongo-backed catalog (/api/categories,
-  // /api/cities) once it loads. The static lists keep the form offline-safe.
+  // Category + city catalogs. Categories are seeded from the static fallback
+  // for instant render, then replaced by the live Mongo-backed catalog once it
+  // loads. Suggested cities come only from data (cities with published
+  // events): no hardcoded regional list. They are a shortcut in the location
+  // picker, never an allow-list; any city in any country can be typed in
+  // (see ManualCityFields).
   const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
-  const [cities, setCities] =
-    useState<{ addressLocality: string; addressCountry: string }[]>(
-      DEFAULT_CITIES,
-    );
+  const [cities, setCities] = useState<
+    { addressLocality: string; addressCountry: string }[]
+  >([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -407,8 +401,10 @@ export default function CreateEventForm() {
       if (target >= 2) {
         if (!eventDate) return "Please select a date and time for your event";
         if (endTime <= startTime) return "End time must be after start time";
-        if (!isOnline && (!venue || !selectedCity))
-          return "Please add a location or mark as online event";
+        if (!isOnline) {
+          const locationError = inPersonLocationError(venue, selectedCity);
+          if (locationError) return locationError;
+        }
         if (isOnline && !meetingUrl.trim())
           return "Please add a meeting URL for your online event";
         if (isOnline && meetingUrl.trim() && !isValidUrl(meetingUrl.trim()))
@@ -513,8 +509,8 @@ export default function CreateEventForm() {
         venue: venue.trim(),
         streetAddress: address.trim(),
         placeId,
-        addressLocality: selectedCity?.addressLocality,
-        addressCountry: selectedCity?.addressCountry,
+        addressLocality: normaliseCity(selectedCity)?.addressLocality,
+        addressCountry: normaliseCity(selectedCity)?.addressCountry,
         timezone: isOnline ? null : selectedTimezone,
         meetingUrl: isOnline ? meetingUrl.trim() : null,
         meetingPlatform: isOnline ? meetingPlatform : null,

@@ -5,6 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 import { useNyuchiHarness } from "@/components/ui/harness";
 import type { Mineral } from "@/lib/category-mineral";
+import { formatCurrency } from "@/lib/format-price";
 
 /* ═══════════════════════════════════════════════════════════════
    NYUCHI LISTING CARD — the foundational Mukoko listing component.
@@ -153,13 +154,9 @@ function NyuchiListingCard({
   const isRow = variant === "row";
   const isCompact = variant === "compact";
 
+  // Any ISO 4217 code; a malformed one shows the code rather than throwing.
   const formattedPrice =
-    typeof price === "number"
-      ? new Intl.NumberFormat(undefined, {
-          style: "currency",
-          currency,
-        }).format(price)
-      : price;
+    typeof price === "number" ? formatCurrency(price, currency) : price;
 
   // Cover fallback for events with no uploaded image: a mineral-accented gradient
   // (keyed on the card's category mineral) so the card never shows a blank cover.
