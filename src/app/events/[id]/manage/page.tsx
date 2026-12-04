@@ -25,8 +25,6 @@ import {
   MessageCircle,
   ChevronRight,
   Video,
-  Download,
-  Filter,
   Search,
   Globe,
   TrendingUp,
@@ -69,10 +67,6 @@ import { EventInsights } from "./event-insights";
 import { EventManageShell, type ManageSectionKey } from "../event-manage-shell";
 import { useAuth } from "@/components/auth/auth-context";
 import { useToast } from "@/hooks/use-toast";
-import { SITE_URL } from "@/lib/site-url";
-
-/** The primary origin without its scheme, for the short-link prefix. */
-const SITE_HOST = SITE_URL.replace(/^https?:\/\//, "");
 
 const SECTION_KEYS: ManageSectionKey[] = [
   "overview",
@@ -138,7 +132,6 @@ function ManageEventContent() {
   const [requireApproval, setRequireApproval] = useState(false);
   // Set by quick create's redirect, so the first visit says "you're live".
   const justPublished = searchParams.get("published") === "1";
-  const [waitlistEnabled, setWaitlistEnabled] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
@@ -358,17 +351,24 @@ function ManageEventContent() {
     }
   };
 
-  const handleEmailGuests = () => {
-    if (registrations.length === 0) return;
+  // Opens the host's mail app addressed to every confirmed guest. With no
+  // confirmed guests yet it says so rather than doing nothing.
+  const handleEmailGuests = (message?: string) => {
     const approvedEmails = registrations
       .filter((r) => r.status === "approved" || r.status === "registered")
       .map((r) => r.email)
       .join(",");
+    if (!approvedEmails) {
+      toast.info("No confirmed guests to email yet");
+      return false;
+    }
     const subject = encodeURIComponent(`Update about ${event.name}`);
     const body = encodeURIComponent(
-      `Hi everyone,\n\nThis is an update about ${event.name} on ${event.date.full}.\n\nBest regards`,
+      message?.trim() ||
+        `Hi everyone,\n\nThis is an update about ${event.name} on ${event.date.full}.\n\nBest regards`,
     );
     window.location.href = `mailto:${approvedEmails}?subject=${subject}&body=${body}`;
+    return true;
   };
 
   const handleDeleteEvent = async () => {
@@ -385,8 +385,7 @@ function ManageEventContent() {
 
   const handleSendBlast = () => {
     if (!blastMessage.trim()) return;
-    handleEmailGuests();
-    setBlastMessage("");
+    if (handleEmailGuests(blastMessage)) setBlastMessage("");
   };
 
   // No capacity means unlimited (the create default) — never invent a cap.
@@ -777,7 +776,7 @@ function ManageEventContent() {
 
             {/* Quick Actions */}
             <div className="flex flex-wrap gap-3">
-              <Button variant="default" className="gap-2">
+              <Button variant="default" className="gap-2" onClick={handleShare}>
                 <UserPlus className="w-4 h-4" />
                 Invite Guests
               </Button>
@@ -792,10 +791,6 @@ function ManageEventContent() {
                   <ExternalLink className="w-3.5 h-3.5" aria-hidden />
                 </Link>
               </Button>
-              <Button variant="secondary" className="gap-2">
-                <Users className="w-4 h-4" />
-                Guests Shown
-              </Button>
             </div>
 
             {/* Kiosk Pairing */}
@@ -803,16 +798,8 @@ function ManageEventContent() {
 
             {/* Guest List */}
             <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
+              <CardHeader>
                 <CardTitle>Guest List</CardTitle>
-                <div className="flex gap-2">
-                  <Button variant="ghost" size="icon" className="w-9 h-9">
-                    <Filter className="w-4 h-4" />
-                  </Button>
-                  <Button variant="ghost" size="icon" className="w-9 h-9">
-                    <Download className="w-4 h-4" />
-                  </Button>
-                </div>
               </CardHeader>
               <CardContent className="space-y-4">
                 {/* Search and Filter */}
@@ -906,12 +893,14 @@ function ManageEventContent() {
                           <div className="flex gap-2">
                             <button
                               onClick={() => handleApprove(registration.id)}
+                              aria-label={`Approve ${registration.name}`}
                               className="w-9 h-9 rounded-full bg-primary/20 text-primary flex items-center justify-center hover:bg-primary/30 transition-colors"
                             >
                               <Check className="w-4 h-4" />
                             </button>
                             <button
                               onClick={() => handleReject(registration.id)}
+                              aria-label={`Reject ${registration.name}`}
                               className="w-9 h-9 rounded-full bg-red-500/20 text-red-400 flex items-center justify-center hover:bg-red-500/30 transition-colors"
                             >
                               <X className="w-4 h-4" />
@@ -920,6 +909,8 @@ function ManageEventContent() {
                         ) : (
                           <button
                             onClick={() => handleCheckIn(registration.id)}
+                            aria-label={`Check in ${registration.name}`}
+                            aria-pressed={!!registration.checkedIn}
                             className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors ${
                               registration.checkedIn
                                 ? "bg-primary text-primary-foreground"
@@ -969,7 +960,8 @@ function ManageEventContent() {
                   <div>
                     <div className="font-medium">Event Capacity</div>
                     <div className="text-sm text-text-secondary">
-                      {capacity} · Waitlist {waitlistEnabled ? "On" : "Off"}
+                      {capacity}
+                      {capacityLimit ? " · Waitlist opens when full" : ""}
                     </div>
                   </div>
                 </div>
@@ -991,17 +983,21 @@ function ManageEventContent() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle>Tickets</CardTitle>
-                <Button variant="secondary" className="gap-2">
-                  <Ticket className="w-4 h-4" />
-                  New Ticket Type
+                <Button asChild variant="secondary" className="gap-2">
+                  <Link href={`/events/${event.id}/edit?focus=tickets`}>
+                    <Ticket className="w-4 h-4" aria-hidden />
+                    Edit tickets
+                  </Link>
                 </Button>
               </CardHeader>
               <CardContent className="space-y-4">
-                {/* Free Ticket */}
+                {/* The one ticket the event has: free, or sold elsewhere. */}
                 <div className="flex items-center justify-between p-4 bg-elevated rounded-xl">
                   <div className="flex items-center gap-3">
                     <div className="font-medium">Standard</div>
-                    <Badge variant="success">Free</Badge>
+                    <Badge variant="success">
+                      {event.offers?.url ? "Paid (external)" : "Free"}
+                    </Badge>
                   </div>
                   <div className="flex items-center gap-2 text-text-secondary">
                     <Users className="w-4 h-4" />
@@ -1017,16 +1013,9 @@ function ManageEventContent() {
                 <CardTitle>Registration Email</CardTitle>
                 <CardDescription>
                   Upon registration, we send guests a confirmation email that
-                  includes a calendar invite. You can add a custom message to
-                  the email.
+                  includes a calendar invite.
                 </CardDescription>
               </CardHeader>
-              <CardContent>
-                <Button variant="secondary" className="gap-2">
-                  <Mail className="w-4 h-4" />
-                  Customize Email
-                </Button>
-              </CardContent>
             </Card>
 
             {/* Registration Settings */}
@@ -1046,18 +1035,6 @@ function ManageEventContent() {
                     checked={requireApproval}
                     onCheckedChange={handleRequireApprovalChange}
                     aria-label="Require approval"
-                  />
-                </div>
-                <div className="flex items-center justify-between py-3 border-b border-elevated">
-                  <div>
-                    <div className="font-medium">Enable Waitlist</div>
-                    <div className="text-sm text-text-secondary">
-                      Allow signups when event is full
-                    </div>
-                  </div>
-                  <Switch
-                    checked={waitlistEnabled}
-                    onCheckedChange={setWaitlistEnabled}
                   />
                 </div>
                 <div className="flex items-center justify-between py-3">
@@ -1086,9 +1063,20 @@ function ManageEventContent() {
                 <Input
                   className="flex-1"
                   placeholder="Send a blast to your guests..."
+                  aria-label="Blast message"
                   value={blastMessage}
                   onChange={(e) => setBlastMessage(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") handleSendBlast();
+                  }}
                 />
+                <Button
+                  variant="default"
+                  onClick={handleSendBlast}
+                  disabled={!blastMessage.trim()}
+                >
+                  Send
+                </Button>
               </div>
             </Card>
 
@@ -1125,13 +1113,10 @@ function ManageEventContent() {
                   </div>
                   <div className="flex-1">
                     <h4 className="font-medium">Event Reminders</h4>
-                    <p className="text-sm text-text-secondary mb-3">
+                    <p className="text-sm text-text-secondary">
                       Reminders are sent automatically via email, SMS, and push
                       notification.
                     </p>
-                    <Button variant="secondary" size="default">
-                      Manage Reminders
-                    </Button>
                   </div>
                 </CardContent>
               </Card>
@@ -1143,12 +1128,9 @@ function ManageEventContent() {
                   </div>
                   <div className="flex-1">
                     <h4 className="font-medium">Post-Event Feedback</h4>
-                    <p className="text-sm text-text-secondary mb-3">
+                    <p className="text-sm text-text-secondary">
                       Schedule a feedback email to guests after the event ends.
                     </p>
-                    <Button variant="secondary" size="default">
-                      Configure Feedback
-                    </Button>
                   </div>
                 </CardContent>
               </Card>
@@ -1164,160 +1146,15 @@ function ManageEventContent() {
         {/* Settings */}
         {activeKey === "settings" && (
           <div className="space-y-6">
-            {/* Clone Event */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Clone Event</CardTitle>
-                <CardDescription>
-                  Create a new event with the same information as this one.
-                  Everything except the guest list and event blasts will be
-                  copied over.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Button variant="secondary" className="gap-2">
-                  <Copy className="w-4 h-4" />
-                  Clone Event
-                </Button>
-              </CardContent>
-            </Card>
-
-            {/* Event Page / Custom URL */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Event Page</CardTitle>
-                <CardDescription>
-                  When you choose a new URL, the current one will no longer
-                  work. Do not change your URL if you have already shared the
-                  event.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div>
-                  <label className="text-sm font-medium text-text-secondary mb-2 block">
-                    Public URL
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <div className="px-3 py-2.5 bg-surface rounded-lg text-text-secondary text-sm">
-                      {SITE_HOST}/e/
-                    </div>
-                    <Input
-                      defaultValue={event.shortCode}
-                      className="flex-1"
-                      placeholder="your-custom-url"
-                    />
-                    <Button variant="secondary">Update</Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Embed Event */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Embed Event</CardTitle>
-                <CardDescription>
-                  Have your own site? Embed the event to let visitors know about
-                  it.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {/* Embed Options */}
-                <div className="space-y-2">
-                  <button className="w-full flex items-center gap-3 p-4 rounded-xl bg-primary/10 border border-primary text-left">
-                    <MessageSquare className="w-5 h-5 text-primary" />
-                    <div className="flex-1">
-                      <div className="font-medium">Embed as Button</div>
-                    </div>
-                    <Check className="w-5 h-5 text-primary" />
-                  </button>
-                  <button className="w-full flex items-center gap-3 p-4 rounded-xl bg-elevated hover:bg-surface text-left transition-colors">
-                    <ExternalLink className="w-5 h-5 text-text-secondary" />
-                    <div className="flex-1">
-                      <div className="font-medium">Embed Event Page</div>
-                    </div>
-                  </button>
-                </div>
-
-                {/* Code Snippet */}
-                <div>
-                  <label className="text-sm font-medium text-text-secondary mb-2 block">
-                    Paste the following HTML code snippet to your page:
-                  </label>
-                  <div className="bg-[#1a1a2e] rounded-xl p-4 font-mono text-sm overflow-x-auto">
-                    <div className="text-blue-400">
-                      &lt;<span className="text-pink-400">a</span>
-                    </div>
-                    <div className="pl-4 text-green-400">
-                      href=&quot;
-                      {typeof window !== "undefined"
-                        ? window.location.origin
-                        : ""}
-                      /events/{event.id}&quot;
-                    </div>
-                    <div className="pl-4 text-green-400">
-                      class=&quot;nhimbe-checkout-button&quot;
-                    </div>
-                    <div className="pl-4 text-green-400">
-                      data-nhimbe-action=&quot;checkout&quot;
-                    </div>
-                    <div className="pl-4 text-green-400">
-                      data-nhimbe-event-id=&quot;{event.id}&quot;
-                    </div>
-                    <div className="text-blue-400">&gt;</div>
-                    <div className="pl-4 text-white">Register for Event</div>
-                    <div className="text-blue-400">
-                      &lt;/<span className="text-pink-400">a</span>&gt;
-                    </div>
-                    <div className="mt-2 text-blue-400">
-                      &lt;<span className="text-pink-400">script</span>{" "}
-                      <span className="text-green-400">id</span>
-                      =&quot;nhimbe-checkout&quot;{" "}
-                      <span className="text-green-400">src</span>=&quot;
-                      {typeof window !== "undefined"
-                        ? window.location.origin
-                        : ""}
-                      /embed.js&quot;&gt;
-                    </div>
-                    <div className="text-blue-400">
-                      &lt;/<span className="text-pink-400">script</span>&gt;
-                    </div>
-                  </div>
-                </div>
-
-                {/* Preview */}
-                <div>
-                  <label className="text-sm font-medium text-text-secondary mb-2 block">
-                    This gives you the following button. Click it to see it in
-                    action!
-                  </label>
-                  <div className="p-8 bg-elevated rounded-xl border-2 border-dashed border-surface flex items-center justify-center">
-                    <button className="px-6 py-3 bg-white text-black font-medium rounded-lg hover:bg-gray-100 transition-colors">
-                      Register for Event
-                    </button>
-                  </div>
-                </div>
-
-                <p className="text-sm text-text-secondary">
-                  If you want to use your own styling for the button, simply
-                  remove the{" "}
-                  <code className="bg-elevated px-1 py-0.5 rounded">
-                    nhimbe-checkout-button
-                  </code>{" "}
-                  class from the snippet above.
-                </p>
-              </CardContent>
-            </Card>
-
+            {/* Clone, custom URL and embed lived here as placeholders that did
+              nothing (no clone flow, short codes are not editable, and the
+              embed script was never shipped). Hidden until they are built. */}
             {/* Registration Referrals */}
             <Card>
               <CardHeader>
                 <CardTitle>Registration Referrals</CardTitle>
                 <CardDescription>
                   Each guest has a unique referral link to invite friends.
-                  <Link href="#" className="text-primary ml-1 hover:underline">
-                    Learn More
-                  </Link>
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -1352,14 +1189,9 @@ function ManageEventContent() {
                   <h4 className="font-medium text-text-secondary mb-1">
                     No Post-Event Email Scheduled
                   </h4>
-                  <p className="text-sm text-text-tertiary mb-4">
-                    To collect feedback, schedule a post-event thank you email.
-                    We will take care of the rest!
+                  <p className="text-sm text-text-tertiary">
+                    Feedback from guests will show up here after the event.
                   </p>
-                  <Button variant="secondary" className="gap-2">
-                    <Clock className="w-4 h-4" />
-                    Schedule Feedback Email
-                  </Button>
                 </div>
               </CardContent>
             </Card>
@@ -1417,7 +1249,7 @@ function ManageEventContent() {
                 </button>
 
                 <button
-                  onClick={handleEmailGuests}
+                  onClick={() => handleEmailGuests()}
                   className="w-full flex items-center gap-3 p-4 rounded-xl bg-elevated hover:bg-surface transition-colors text-left"
                 >
                   <Mail className="w-5 h-5 text-primary" />
