@@ -4,6 +4,7 @@ import {
   countryCodeFor,
   countryOptions,
   countryStoredName,
+  viewerRegion,
 } from "./countries";
 
 describe("countries", () => {
@@ -26,5 +27,15 @@ describe("countries", () => {
     expect(countryCodeFor("jp")).toBe("JP");
     expect(countryCodeFor("Atlantis")).toBeNull();
     expect(countryCodeFor("")).toBeNull();
+  });
+
+  it("derives the viewer's country from a locale, for any region", () => {
+    expect(viewerRegion("en-GB")).toBe("GB");
+    expect(viewerRegion("ja-JP")).toBe("JP");
+    expect(viewerRegion("sn-ZW")).toBe("ZW");
+    expect(viewerRegion("pt-BR")).toBe("BR");
+    // A world-region code is not a country.
+    expect(viewerRegion("en-001")).toBeNull();
+    expect(viewerRegion("not a locale")).toBeNull();
   });
 });

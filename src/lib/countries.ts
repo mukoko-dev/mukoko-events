@@ -57,6 +57,23 @@ export function countryCodeFor(
   return byEnglishName.get(v.toLowerCase()) ?? null;
 }
 
+/**
+ * ISO region of the viewer's browser locale ("en-GB" -> "GB"), when it names
+ * a real country. `null` on the server, for a language-only locale the
+ * runtime can't maximise, or for a non-country region such as "001".
+ */
+export function viewerRegion(language?: string): string | null {
+  const lang =
+    language ?? (typeof navigator === "undefined" ? "" : navigator.language);
+  if (!lang) return null;
+  try {
+    const region = new Intl.Locale(lang).maximize().region;
+    return countryCodeFor(region);
+  } catch {
+    return null;
+  }
+}
+
 /** All countries as `{ code, label }`, sorted by the viewer-locale label. */
 export function countryOptions(
   locale?: string,

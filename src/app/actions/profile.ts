@@ -19,7 +19,11 @@ import {
 import { isDevBypass, DEV_WORKOS_ID } from "@/lib/auth/dev";
 import { findGravatarUrl } from "@/lib/gravatar";
 import { log } from "@/lib/observability";
-import { parsePhoneNumberFromString } from "libphonenumber-js/max";
+import {
+  parsePhoneNumberFromString,
+  type CountryCode,
+} from "libphonenumber-js/max";
+import { countryCodeFor } from "@/lib/countries";
 
 const KNOWN_LOCALES: ReadonlySet<string> = new Set(["en", "sn"]);
 
@@ -40,6 +44,11 @@ export interface ProfileFields {
   nickname?: string;
   preferredUsername?: string;
   phoneNumber?: string;
+  /** ISO 3166-1 alpha-2 region used to read a phone number typed without a
+   *  `+` country code (e.g. "020 7946 0958" with "GB"). Not stored: the
+   *  client sends the profile's country, else the browser locale's region.
+   *  The profile's own `addressCountry`, when sent, wins. */
+  phoneRegion?: string;
   gender?: string;
   /** ISO `YYYY-MM-DD`. */
   birthdate?: string;
@@ -48,14 +57,19 @@ export interface ProfileFields {
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
- * Normalise a phone number to E.164 with libphonenumber — any country, no
- * regional default. Blank clears the number; anything libphonenumber can't
- * validate is refused with a message saying how to write it.
+ * Normalise a phone number to E.164 with libphonenumber — any country. A
+ * number starting with `+` is read as is; one written in national format is
+ * read against `region` (the person's country or locale) when there is one.
+ * Blank clears the number; anything libphonenumber can't validate is refused
+ * with a message saying how to write it.
  */
-function normalisePhoneNumber(raw: string): string {
+function normalisePhoneNumber(raw: string, region?: string | null): string {
   const value = raw.trim();
   if (!value) return "";
-  const parsed = parsePhoneNumberFromString(value);
+  const parsed = parsePhoneNumberFromString(
+    value,
+    region ? { defaultCountry: region as CountryCode } : undefined,
+  );
   if (!parsed?.isValid()) {
     throw new Error(
       "Enter your phone number in international format, starting with + and your country code (for example +44 20 7946 0958).",
@@ -99,7 +113,11 @@ export async function updateMyProfile(
     set.preferredUsername = fields.preferredUsername.trim();
   }
   if (typeof fields.phoneNumber === "string")
-    set.phoneNumber = normalisePhoneNumber(fields.phoneNumber);
+    set.phoneNumber = normalisePhoneNumber(
+      fields.phoneNumber,
+      countryCodeFor(fields.addressCountry) ??
+        countryCodeFor(fields.phoneRegion),
+    );
   if (typeof fields.gender === "string") set.gender = fields.gender.trim();
   // Only a well-formed calendar date reaches the store as a real Date.
   if (typeof fields.birthdate === "string" && ISO_DATE.test(fields.birthdate)) {

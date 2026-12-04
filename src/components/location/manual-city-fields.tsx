@@ -7,6 +7,7 @@ import {
   countryCodeFor,
   countryOptions,
   countryStoredName,
+  viewerRegion,
 } from "@/lib/countries";
 
 export interface CityValue {
@@ -26,16 +27,6 @@ interface ManualCityFieldsProps {
   cityLabel?: string;
   countryLabel?: string;
   className?: string;
-}
-
-/** Region of the viewer's browser locale ("en-GB" -> "GB"), when it has one. */
-function browserRegion(): string | null {
-  if (typeof navigator === "undefined") return null;
-  try {
-    return new Intl.Locale(navigator.language).maximize().region ?? null;
-  } catch {
-    return null;
-  }
 }
 
 const OTHER = "__current";
@@ -66,8 +57,8 @@ export function ManualCityFields({
   const [defaultCode, setDefaultCode] = useState<string>("");
   useEffect(() => {
     setOptions(countryOptions());
-    const region = browserRegion();
-    if (region && countryCodeFor(region)) setDefaultCode(region);
+    const region = viewerRegion();
+    if (region) setDefaultCode(region);
   }, []);
 
   const recognised = countryCodeFor(country);
