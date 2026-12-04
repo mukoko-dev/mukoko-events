@@ -90,6 +90,10 @@ const nextConfig: NextConfig = {
   // header — it's free reconnaissance for an attacker and offers no value to
   // legitimate clients.
   poweredByHeader: false,
+  // AGENTS.md is hand-maintained (the repo's agent contract). Without this,
+  // `next dev` regenerates it with a managed docs block whenever it detects a
+  // coding agent.
+  agentRules: false,
   // Client-side Router Cache retention. Several routes are still dynamic (home's
   // own per-request auth split, event-detail, manage, …), where by default a
   // revisit re-fetches the RSC payload from the server on each navigation — which
