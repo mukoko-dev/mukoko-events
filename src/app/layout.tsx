@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Noto_Sans, Noto_Serif, JetBrains_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
+import { CloudflareWebAnalytics } from "@/components/analytics/cloudflare-web-analytics";
 import "./globals.css";
 
 const notoSans = Noto_Sans({
@@ -278,6 +279,7 @@ export default function RootLayout({
           </WorkOSProvider>
         </ErrorBoundary>
         <Analytics />
+        <CloudflareWebAnalytics />
         <Toaster />
         <ServiceWorkerRegister />
         {/* Intercom only mounts on support pages (/help, /contact, /support). */}

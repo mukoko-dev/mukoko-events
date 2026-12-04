@@ -50,6 +50,10 @@ describe("next.config security headers", () => {
     expect(csp).toContain("https://*.tile-cyclosm.openstreetmap.fr");
     expect(csp).toContain("https://nominatim.openstreetmap.org");
 
+    // Cloudflare Web Analytics: beacon script + its reporting endpoint.
+    expect(csp).toContain("https://static.cloudflareinsights.com");
+    expect(csp).toContain("https://cloudflareinsights.com");
+
     // Mukoko weather widget is framed and fetched from weather.mukoko.com.
     expect(csp).toContain("frame-src 'self' https://weather.mukoko.com");
     expect(csp).toContain("https://weather.mukoko.com");
