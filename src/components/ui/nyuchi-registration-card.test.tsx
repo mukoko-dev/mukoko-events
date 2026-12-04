@@ -74,4 +74,23 @@ describe("NyuchiRegistrationCard", () => {
     }).format(25);
     expect(getByRole("radio").textContent).toContain(expected);
   });
+
+  it.each(["GBP", "KES", "NGN"])(
+    "formats %s tier prices and the register total in that currency",
+    (code) => {
+      const { getByRole, getByText } = render(
+        <NyuchiRegistrationCard
+          tiers={[{ id: "ga", name: "General", price: 40 }]}
+          currency={code}
+        />,
+      );
+      const expected = new Intl.NumberFormat(undefined, {
+        style: "currency",
+        currency: code,
+      }).format(40);
+      expect(getByRole("radio").textContent).toContain(expected);
+      fireEvent.click(getByRole("radio"));
+      expect(getByText(/Register/).textContent).toContain(expected);
+    },
+  );
 });

@@ -69,4 +69,21 @@ describe("NyuchiRSVPButton", () => {
     }).format(1500);
     expect(getByRole("button").textContent).toContain(expected);
   });
+
+  it.each(["GBP", "KES", "NGN"])(
+    "formats a %s price in that currency, never as USD",
+    (code) => {
+      const { getByRole } = render(
+        <NyuchiRSVPButton status="none" price={2500} currency={code} />,
+      );
+      const fmt = (c: string) =>
+        new Intl.NumberFormat(undefined, {
+          style: "currency",
+          currency: c,
+        }).format(2500);
+      const text = getByRole("button").textContent ?? "";
+      expect(text).toContain(fmt(code));
+      expect(text).not.toContain(fmt("USD"));
+    },
+  );
 });

@@ -13,6 +13,21 @@ describe("formatCurrency", () => {
     expect(formatCurrency(1500, "JPY")).toBe(fmt(1500, "JPY"));
   });
 
+  it("formats GBP, KES and NGN with their own symbols, not USD", () => {
+    for (const code of ["GBP", "KES", "NGN"]) {
+      const out = formatCurrency(1250.5, code);
+      expect(out).toBe(fmt(1250.5, code));
+      expect(out).not.toBe(fmt(1250.5, "USD"));
+    }
+    // Pinned locale check: en-GB shows the pound sign.
+    expect(
+      new Intl.NumberFormat("en-GB", {
+        style: "currency",
+        currency: "GBP",
+      }).format(25),
+    ).toBe("£25.00");
+  });
+
   it("defaults to USD", () => {
     expect(formatCurrency(10)).toBe(fmt(10, "USD"));
   });
