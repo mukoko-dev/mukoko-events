@@ -96,6 +96,12 @@ export interface Event {
   /** Free-form per-event metadata jsonb. Outdoor events store
    *  {elevation_m, distance_km, route_summary, profile?}. */
   about?: unknown;
+  /** Who can find the event (mukoko.visibility); public when absent. */
+  visibility?: "public" | "private";
+  /** Whether the host approves each registration (mukoko.requiresApproval). */
+  requiresApproval?: boolean;
+  /** In person, place not confirmed yet (mukoko.locationTba). */
+  locationTba?: boolean;
 }
 
 export interface EventsResponse {

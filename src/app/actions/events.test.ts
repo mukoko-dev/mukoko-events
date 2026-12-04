@@ -34,6 +34,9 @@ vi.mock("@/lib/mongo/calendars", () => ({
 const indexEventEmbedding = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/ai/event-index", () => ({ indexEventEmbedding }));
 
+const isCircleOwnedBy = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/circles", () => ({ isCircleOwnedBy }));
+
 // createEventForPerson never touches these — they're only exercised by the
 // `createEvent` wrapper's identity resolution — but events.ts imports them at
 // module scope, so the test environment still needs stand-ins to load it.
@@ -304,5 +307,120 @@ describe("updateEventForPerson — calendar move/detach", () => {
       updateEventForPerson(person, "event-1", { calendarId: "cal-1" }),
     ).rejects.toThrow(/not a host/i);
     expect(attachEventToCalendar).not.toHaveBeenCalled();
+  });
+});
+
+describe("createEventForPerson — quick create (essentials only)", () => {
+  // What the quick-create form sends: a title, a time and "to be announced".
+  const minimal: CreateEventActionInput = {
+    name: "Braai at Tendai's",
+    startDate: new Date(Date.now() + 86_400_000).toISOString(),
+    isOnline: false,
+    isFree: true,
+    visibility: "public",
+    hostMode: "person",
+  };
+
+  it("publishes with only a title, a start time and no venue", async () => {
+    const result = await createEventForPerson(person, minimal);
+    const doc = events.insertOne.mock.calls[0][0];
+
+    expect(result.id).toBe(doc._id);
+    expect(doc.status).toBe("published");
+    expect(doc.description).toBeNull();
+    expect(doc.mukoko.category).toBeNull();
+    expect(doc.tags).toEqual([]);
+    expect(doc.image).toEqual([]);
+    expect(doc.maximumAttendeeCapacity).toBeNull();
+    expect(doc.isAccessibleForFree).toBe(true);
+    expect(doc.offers).toEqual([]);
+    // Defaults to start + 1h when no end time is given.
+    expect(doc.endDate.getTime() - doc.startDate.getTime()).toBe(3_600_000);
+  });
+
+  it("records an in-person event without a venue as 'to be announced'", async () => {
+    await createEventForPerson(person, minimal);
+    const doc = events.insertOne.mock.calls[0][0];
+
+    expect(doc.attendanceMode).toBe("OfflineEventAttendanceMode");
+    expect(doc.location["@type"]).toBe("Place");
+    expect(doc.location.name).toBe("");
+    expect(doc.mukoko.locationTba).toBe(true);
+    expect(doc.placeId).toBeNull();
+  });
+
+  it("does not flag a real venue or an online event as 'to be announced'", async () => {
+    await createEventForPerson(person, { ...minimal, venue: "Book Café" });
+    await createEventForPerson(person, {
+      ...minimal,
+      isOnline: true,
+      meetingUrl: "https://meet.google.com/abc",
+    });
+    expect(events.insertOne.mock.calls[0][0].mukoko.locationTba).toBe(false);
+    expect(events.insertOne.mock.calls[1][0].mukoko.locationTba).toBe(false);
+  });
+
+  it("still requires a name and a start date", async () => {
+    await expect(
+      createEventForPerson(person, { ...minimal, name: " " }),
+    ).rejects.toThrow(/name is required/i);
+    await expect(
+      createEventForPerson(person, { ...minimal, startDate: "" }),
+    ).rejects.toThrow(/start date/i);
+    expect(events.insertOne).not.toHaveBeenCalled();
+  });
+});
+
+describe("updateEventForPerson — enrich after publishing", () => {
+  it("adds the cover, description, category and capacity later", async () => {
+    await updateEventForPerson(person, "event-1", {
+      image: "https://example.com/cover.jpg",
+      description: "Bring a book.",
+      category: "literature-books",
+      maximumAttendeeCapacity: 40,
+    });
+    const set = events.updateOne.mock.calls[0][1].$set;
+    expect(set.image).toEqual(["https://example.com/cover.jpg"]);
+    expect(set.description).toBe("Bring a book.");
+    expect(set["mukoko.category"]).toBe("literature-books");
+    expect(set.tags[0]).toBe("literature-books");
+    expect(set.maximumAttendeeCapacity).toBe(40);
+  });
+
+  it("confirms a 'to be announced' location and clears the flag", async () => {
+    await updateEventForPerson(person, "event-1", {
+      isOnline: false,
+      venue: "Book Café",
+      addressLocality: "Harare",
+      addressCountry: "Zimbabwe",
+    });
+    const set = events.updateOne.mock.calls[0][1].$set;
+    expect(set.location.name).toBe("Book Café");
+    expect(set["mukoko.locationTba"]).toBe(false);
+  });
+
+  it("links the event to a circle the person owns", async () => {
+    isCircleOwnedBy.mockResolvedValue(true);
+    await updateEventForPerson(person, "event-1", { circleId: "circle-1" });
+    expect(isCircleOwnedBy).toHaveBeenCalledWith("circle-1", "person-1");
+    expect(events.updateOne.mock.calls[0][1].$set.circleId).toBe("circle-1");
+  });
+
+  it("refuses a circle the person does not own, writing nothing", async () => {
+    isCircleOwnedBy.mockResolvedValue(false);
+    await expect(
+      updateEventForPerson(person, "event-1", { circleId: "circle-x" }),
+    ).rejects.toThrow(/circles you own/i);
+    expect(events.updateOne).not.toHaveBeenCalled();
+  });
+
+  it("unlinks the circle with null and leaves it alone when omitted", async () => {
+    await updateEventForPerson(person, "event-1", { circleId: null });
+    expect(events.updateOne.mock.calls[0][1].$set.circleId).toBeNull();
+    await updateEventForPerson(person, "event-1", { name: "New name" });
+    expect(events.updateOne.mock.calls[1][1].$set).not.toHaveProperty(
+      "circleId",
+    );
+    expect(isCircleOwnedBy).not.toHaveBeenCalled();
   });
 });

@@ -243,6 +243,10 @@ export function mapEventDocToApi(
     eventCircleId: doc.circleId ?? undefined,
     timezone: (doc.location as Record<string, unknown> | null | undefined)
       ?.timezone as string | undefined,
+    visibility: meta.visibility === "private" ? "private" : "public",
+    requiresApproval: meta.requiresApproval === true,
+    locationTba:
+      !isVirtual && (meta.locationTba === true || !(loc.name as string)),
     dateCreated: doc.createdAt?.toISOString?.() ?? undefined,
     dateModified: doc.updatedAt?.toISOString?.() ?? undefined,
   };
