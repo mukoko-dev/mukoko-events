@@ -91,9 +91,7 @@ export function WherePicker({
           icon={<MapPin className="w-5 h-5" aria-hidden />}
           onClick={onChooseVenue}
         >
-          <div
-            className={`font-medium ${venue ? "" : "text-text-secondary"}`}
-          >
+          <div className={`font-medium ${venue ? "" : "text-text-secondary"}`}>
             {venue || "Choose the place"}
           </div>
           <div className="text-sm text-text-secondary">

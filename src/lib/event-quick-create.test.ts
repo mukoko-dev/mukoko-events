@@ -47,7 +47,11 @@ describe("validateEssentials — only title, time and where block publishing", (
       /to be announced/i,
     );
     expect(
-      validateEssentials({ ...base, locationMode: "venue", venue: "Book Café" }),
+      validateEssentials({
+        ...base,
+        locationMode: "venue",
+        venue: "Book Café",
+      }),
     ).toBeNull();
   });
 

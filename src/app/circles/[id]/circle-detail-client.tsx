@@ -411,24 +411,22 @@ export default function CircleDetailClient({
                   </Card>
                 ) : (
                   <NyuchiTimeline
-                    items={events.map(
-                      (event): TimelineItem => ({
-                        id: event.id,
-                        date: event.startDate,
-                        time: event.date.time,
-                        title: event.name,
-                        host: event.organizer?.name,
-                        location:
-                          event.location.name || event.location.addressLocality,
-                        attendeeCount: event.attendeeCount,
-                        thumbnail: event.image
-                          ? getMediaUrl(event.image)
-                          : undefined,
-                        href: `/events/${event.id}`,
-                        mineral: categoryToMineral(event.category),
-                        category: event.category,
-                      }),
-                    )}
+                    items={events.map((event): TimelineItem => ({
+                      id: event.id,
+                      date: event.startDate,
+                      time: event.date.time,
+                      title: event.name,
+                      host: event.organizer?.name,
+                      location:
+                        event.location.name || event.location.addressLocality,
+                      attendeeCount: event.attendeeCount,
+                      thumbnail: event.image
+                        ? getMediaUrl(event.image)
+                        : undefined,
+                      href: `/events/${event.id}`,
+                      mineral: categoryToMineral(event.category),
+                      category: event.category,
+                    }))}
                   />
                 )}
               </TabsContent>

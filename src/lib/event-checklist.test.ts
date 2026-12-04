@@ -87,10 +87,10 @@ describe("buildEventChecklist", () => {
         (i) => i.key === "calendar" || i.key === "circle",
       ),
     ).toBe(false);
-    const items = buildEventChecklist(
-      quickEvent({ calendarId: "cal-1" }),
-      { hasCalendars: true, hasCircles: true },
-    );
+    const items = buildEventChecklist(quickEvent({ calendarId: "cal-1" }), {
+      hasCalendars: true,
+      hasCircles: true,
+    });
     expect(items.find((i) => i.key === "calendar")?.done).toBe(true);
     expect(items.find((i) => i.key === "circle")?.done).toBe(false);
   });

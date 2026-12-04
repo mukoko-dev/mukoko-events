@@ -170,9 +170,7 @@ describe("CreateEventForm — quick create", () => {
     fireEvent.click(screen.getByRole("button", { name: /more options/i }));
 
     expect(screen.getByText(/upload cover image/i)).toBeInTheDocument();
-    expect(screen.getByLabelText("Event name")).toHaveValue(
-      "Sunday Music Jam",
-    );
+    expect(screen.getByLabelText("Event name")).toHaveValue("Sunday Music Jam");
     expect(
       screen.getByRole("button", { name: "Continue" }),
     ).toBeInTheDocument();

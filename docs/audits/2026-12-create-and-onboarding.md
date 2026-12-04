@@ -115,8 +115,8 @@ Findings:
 
 Fixed in this change:
 
-- **Edit could not save a venue-less or city-less event** (same `venue &&
-city` rule as create), so a "to be announced" event would have been stuck.
+- **Edit could not save a venue-less or city-less event** (the same
+  venue-and-city rule as create), so a "to be announced" event would have been stuck.
   The edit form now uses the same `validateEssentials` and the same
   `WherePicker`.
 - **Edit wrote the category fallback back as a category.** The mapper falls

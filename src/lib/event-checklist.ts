@@ -106,8 +106,7 @@ export function buildEventChecklist(
       title: "Set capacity or tickets",
       hint: "Optional: events are free with unlimited spaces by default.",
       href: edit("capacity"),
-      done:
-        event.maximumAttendeeCapacity != null || Boolean(event.offers?.url),
+      done: event.maximumAttendeeCapacity != null || Boolean(event.offers?.url),
     },
   );
 

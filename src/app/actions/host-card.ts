@@ -108,10 +108,7 @@ function classifyOwnerType(entity: EntityDoc): HostOwnerType {
 async function verificationStatus(entity: EntityDoc): Promise<string | null> {
   if (isNyuchiApiConfigured()) {
     try {
-      const status = await getEntityVerificationStatus(
-        asService(),
-        entity._id,
-      );
+      const status = await getEntityVerificationStatus(asService(), entity._id);
       if (status) return status.verified ? "verified" : null;
     } catch (err) {
       console.error(
