@@ -1,0 +1,69 @@
+# Shift-left security checks for this repo (#181).
+#
+# CodeQL runs as GitHub's default setup (repo settings), and secret scanning,
+# push protection and Dependabot security updates are on in the repo settings,
+# so they are not repeated here. This workflow adds the two CI gaps:
+#
+#   - dependency review on every pull request: a PR that adds a dependency
+#     with a known high or critical advisory fails before it merges;
+#   - an `npm audit` of the production tree (high and above) on pull
+#     requests, the merge queue, pushes to main and once a week, so a new
+#     advisory against something already installed shows up even when
+#     nobody touches package.json.
+#
+# Move these to a reusable workflow in nyuchi/.github when the org layer
+# gains one (the owner's direction on 2026-10-07); this file is the per-repo
+# stop-gap.
+
+name: Security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  merge_group:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+
+  npm-audit:
+    name: npm audit (production, high+)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # Reads package-lock.json against the advisory database; no install
+      # step, so nothing from the registry runs.
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
