@@ -54,6 +54,8 @@ import {
   type Registration as APIRegistration,
 } from "@/lib/api";
 import { findEventAction } from "@/app/actions/discovery";
+import { updateEvent } from "@/app/actions/events";
+import { MakeItBetter } from "./make-it-better";
 import {
   getEventRegistrationsAction,
   updateRegistrationStatusAction,
@@ -133,7 +135,9 @@ function ManageEventContent() {
     "all" | "pending" | "approved" | "rejected"
   >("all");
   const [guestSearch, setGuestSearch] = useState("");
-  const [requireApproval, setRequireApproval] = useState(true);
+  const [requireApproval, setRequireApproval] = useState(false);
+  // Set by quick create's redirect, so the first visit says "you're live".
+  const justPublished = searchParams.get("published") === "1";
   const [waitlistEnabled, setWaitlistEnabled] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
@@ -147,6 +151,7 @@ function ManageEventContent() {
       try {
         const eventData = await findEventAction(params.id as string);
         setEvent(eventData);
+        if (eventData) setRequireApproval(eventData.requiresApproval ?? false);
 
         if (eventData && userId) {
           // Ownership is entity-centric: the acting person must be able to host
@@ -384,8 +389,30 @@ function ManageEventContent() {
     setBlastMessage("");
   };
 
-  const capacity = event.maximumAttendeeCapacity || 100;
+  // No capacity means unlimited (the create default) — never invent a cap.
+  const capacityLimit = event.maximumAttendeeCapacity ?? null;
+  const capacity = capacityLimit ?? "Unlimited";
   const capacityUsed = stats.approved;
+  // The Progress primitive takes a percentage.
+  const capacityPercent = capacityLimit
+    ? Math.min(100, (capacityUsed / capacityLimit) * 100)
+    : 0;
+
+  const handleRequireApprovalChange = async (next: boolean) => {
+    const previous = requireApproval;
+    setRequireApproval(next);
+    try {
+      await updateEvent(event.id, { requiresApproval: next });
+      toast.success(
+        next ? "New registrations need approval" : "Registrations auto-approve",
+      );
+    } catch (err) {
+      setRequireApproval(previous);
+      toast.error(
+        err instanceof Error ? err.message : "Could not update registration",
+      );
+    }
+  };
 
   return (
     <EventManageShell
@@ -398,15 +425,47 @@ function ManageEventContent() {
         {/* Overview */}
         {activeKey === "overview" && (
           <div className="space-y-6">
+            {justPublished && (
+              <Card data-slot="event-published" role="status">
+                <CardHeader>
+                  <CardTitle>Your event is live</CardTitle>
+                  <CardDescription>
+                    Share the link to start getting RSVPs. Everything else can
+                    be added whenever you are ready.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="flex flex-wrap gap-3">
+                  <Button asChild variant="default" className="gap-2">
+                    <Link href={`/events/${event.id}`}>
+                      <ExternalLink className="w-4 h-4" aria-hidden />
+                      View event page
+                    </Link>
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    className="gap-2"
+                    onClick={handleCopyLink}
+                  >
+                    <Copy className="w-4 h-4" aria-hidden />
+                    {copySuccess ? "Link copied" : "Copy link"}
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
+
+            <MakeItBetter eventId={event.id} />
+
             {/* Quick Actions Row */}
             <div className="flex flex-wrap gap-3">
-              <Button variant="default" className="gap-2" onClick={() => {}}>
+              <Button variant="default" className="gap-2" onClick={handleShare}>
                 <UserPlus className="w-4 h-4" />
                 Invite Guests
               </Button>
-              <Button variant="secondary" className="gap-2" onClick={() => {}}>
-                <MessageSquare className="w-4 h-4" />
-                Send a Blast
+              <Button asChild variant="secondary" className="gap-2">
+                <Link href={`/events/${event.id}/manage?section=blasts`}>
+                  <MessageSquare className="w-4 h-4" />
+                  Send a Blast
+                </Link>
               </Button>
               <Button
                 variant="secondary"
@@ -515,7 +574,8 @@ function ManageEventContent() {
                         <MapPin className="w-4 h-4" />
                         <span>
                           {event.location.name ||
-                            event.location.addressLocality}
+                            event.location.addressLocality ||
+                            "Location to be announced"}
                         </span>
                       </>
                     )}
@@ -663,12 +723,18 @@ function ManageEventContent() {
                         ? event.meetingPlatform === "google_meet"
                           ? "Google Meet"
                           : event.meetingPlatform || "Online Event"
-                        : event.location.name}
+                        : event.location.name || "Location to be announced"}
                     </div>
                     <div className="text-sm text-text-secondary">
                       {event.eventAttendanceMode === "OnlineEventAttendanceMode"
                         ? "Virtual event - link sent upon registration"
-                        : `${event.location.streetAddress || event.location.addressLocality}, ${event.location.addressCountry}`}
+                        : [
+                            event.location.streetAddress ||
+                              event.location.addressLocality,
+                            event.location.addressCountry,
+                          ]
+                            .filter(Boolean)
+                            .join(", ")}
                     </div>
                   </div>
                 </div>
@@ -700,7 +766,12 @@ function ManageEventContent() {
                     </span>
                   </div>
                 </div>
-                <Progress value={capacityUsed} max={capacity} />
+                {capacityLimit && (
+                  <Progress
+                    value={capacityPercent}
+                    aria-label={`${capacityUsed} of ${capacityLimit} places taken`}
+                  />
+                )}
               </CardContent>
             </Card>
 
@@ -973,7 +1044,8 @@ function ManageEventContent() {
                   </div>
                   <Switch
                     checked={requireApproval}
-                    onCheckedChange={setRequireApproval}
+                    onCheckedChange={handleRequireApprovalChange}
+                    aria-label="Require approval"
                   />
                 </div>
                 <div className="flex items-center justify-between py-3 border-b border-elevated">

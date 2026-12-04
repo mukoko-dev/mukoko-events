@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Pencil, MapPin, Video, AlertCircle } from "lucide-react";
+import { ArrowLeft, Pencil, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -12,6 +12,16 @@ import { NyuchiMetaTile } from "@/components/ui/nyuchi-meta-tile";
 import { EventThemeWrapper } from "../event-theme-wrapper";
 import { EventManageShell } from "../event-manage-shell";
 import { CoverImageUpload } from "../../create/cover-image-upload";
+import { ThemeSelector } from "../../create/theme-selector";
+import { WherePicker } from "../../create/where-picker";
+import { Switch } from "@/components/ui/switch";
+import { mineralThemes, mineralThemeIds } from "@/lib/themes";
+import {
+  validateEssentials,
+  meetingPlatformFromUrl,
+  type LocationMode,
+} from "@/lib/event-quick-create";
+import { hasChosenCategory, type EditFocus } from "@/lib/event-checklist";
 import { DateTimeModal } from "@/components/modals/date-time-modal";
 import { LocationModal } from "@/components/modals/location-modal";
 import { CategoryModal } from "@/components/modals/category-modal";
@@ -28,12 +38,13 @@ import {
 import { getCategoriesAction, getCitiesAction } from "@/app/actions/discovery";
 import {
   getMyCalendarsAction,
+  getMyCirclesAction,
   type MyCalendarSummary,
 } from "@/app/actions/calendars";
-import { updateEvent } from "@/app/actions/events";
+import { updateEvent, type UpdateEventInput } from "@/app/actions/events";
 import { uploadMedia, getMediaUrl, type Category, type Event } from "@/lib/api";
 import { isHttpUrl } from "@/lib/security/request";
-import { inPersonLocationError, normaliseCity } from "@/lib/event-location";
+import { normaliseCity } from "@/lib/event-location";
 import {
   zonedTimeToUtcIso,
   resolveEventTimezone,
@@ -41,8 +52,18 @@ import {
 } from "@/lib/timezone";
 import { useToast } from "@/hooks/use-toast";
 
+type OwnedCircle = Awaited<ReturnType<typeof getMyCirclesAction>>[number];
+
+const themeList = mineralThemeIds.map((id) => ({
+  id,
+  name: mineralThemes[id].name,
+  gradient: mineralThemes[id].gradient,
+}));
+
 interface EditEventFormProps {
   event: Event;
+  /** Open this editor on arrival (from the "Make it better" checklist). */
+  focus?: EditFocus | null;
 }
 
 function toLocalDateString(d: Date): string {
@@ -67,7 +88,7 @@ function toLocalTimeString(d: Date): string {
  * (unlike host mode) — moving an event onto/off a calendar after publishing
  * is a normal curation action, not a re-hosting one.
  */
-export function EditEventForm({ event }: EditEventFormProps) {
+export function EditEventForm({ event, focus = null }: EditEventFormProps) {
   const router = useRouter();
   const { toast } = useToast();
   const errorRef = useRef<HTMLDivElement>(null);
@@ -91,13 +112,24 @@ export function EditEventForm({ event }: EditEventFormProps) {
   const [startTime, setStartTime] = useState(toLocalTimeString(initialStart));
   const [endTime, setEndTime] = useState(toLocalTimeString(initialEnd));
 
-  const [category, setCategory] = useState(event.category);
-  const [tags, setTags] = useState<string[]>(
-    event.keywords.filter((k) => k !== event.category),
-  );
+  // `event.category` falls back to the schema.org type when none was chosen;
+  // start empty then, so saving never persists that fallback as a category.
+  const initialCategory = hasChosenCategory(event) ? event.category : "";
+  const initialTags = event.keywords.filter((k) => k !== initialCategory);
+  const [category, setCategory] = useState(initialCategory);
+  const [tags, setTags] = useState<string[]>(initialTags);
   const [tagInput, setTagInput] = useState("");
 
-  const [isOnline, setIsOnline] = useState(wasOnline);
+  const initialLocationMode: LocationMode = wasOnline
+    ? "online"
+    : event.location.name?.trim()
+      ? "venue"
+      : "tba";
+  const [locationMode, setLocationMode] =
+    useState<LocationMode>(initialLocationMode);
+  const isOnline = locationMode === "online";
+  const setIsOnline = (online: boolean) =>
+    setLocationMode(online ? "online" : "venue");
   const [meetingUrl, setMeetingUrl] = useState(event.meetingUrl ?? "");
   const [meetingPlatform, setMeetingPlatform] = useState<
     "zoom" | "google_meet" | "teams" | "other"
@@ -146,6 +178,24 @@ export function EditEventForm({ event }: EditEventFormProps) {
     event.calendarId ?? null,
   );
   const [myCalendars, setMyCalendars] = useState<MyCalendarSummary[]>([]);
+  const [circleId, setCircleId] = useState<string | null>(
+    event.eventCircleId ?? null,
+  );
+  const [myCircles, setMyCircles] = useState<OwnedCircle[]>([]);
+
+  // Theme: the gradient chosen at creation, when it is one of ours.
+  const initialThemeIndex = themeList.findIndex(
+    (t) => t.gradient === event.coverGradient,
+  );
+  const [themeIndex, setThemeIndex] = useState(Math.max(0, initialThemeIndex));
+  const [themeChanged, setThemeChanged] = useState(false);
+
+  const [visibility, setVisibility] = useState<"public" | "private">(
+    event.visibility ?? "public",
+  );
+  const [requiresApproval, setRequiresApproval] = useState(
+    event.requiresApproval ?? false,
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -154,6 +204,9 @@ export function EditEventForm({ event }: EditEventFormProps) {
     );
     getCitiesAction().then((c) => !cancelled && c.length > 0 && setCities(c));
     getMyCalendarsAction().then((c) => !cancelled && setMyCalendars(c));
+    getMyCirclesAction()
+      .then((c) => !cancelled && setMyCircles(c))
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -170,6 +223,32 @@ export function EditEventForm({ event }: EditEventFormProps) {
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Arriving from the checklist: open that editor (modal sections) or bring
+  // the inline section into view. Runs once, on mount.
+  useEffect(() => {
+    if (!focus) return;
+    const openers: Partial<Record<EditFocus, () => void>> = {
+      description: () => setShowDescriptionModal(true),
+      category: () => setShowCategoryModal(true),
+      location:
+        initialLocationMode === "venue" || initialLocationMode === "tba"
+          ? () => setShowLocationModal(true)
+          : undefined,
+      date: () => setShowDateModal(true),
+      capacity: () => setShowCapacityModal(true),
+      tickets: () => setShowTicketingModal(true),
+    };
+    const open = openers[focus];
+    if (open) {
+      open();
+      return;
+    }
+    document
+      .getElementById(`edit-section-${focus}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const addTag = () => {
     const t = tagInput.trim().toLowerCase();
@@ -210,17 +289,24 @@ export function EditEventForm({ event }: EditEventFormProps) {
     "Choose a category";
 
   const validate = (): string | null => {
-    if (!name.trim()) return "Event name is required";
-    if (!eventDate) return "Please select a date and time";
-    if (endTime <= startTime) return "End time must be after start time";
-    if (!isOnline) {
-      const locationError = inPersonLocationError(venue, selectedCity);
-      if (locationError) return locationError;
-    }
-    if (isOnline && !meetingUrl.trim())
-      return "Please add a meeting URL for your online event";
-    if (isOnline && meetingUrl.trim() && !isHttpUrl(meetingUrl.trim()))
-      return "Please enter a valid meeting URL";
+    // Same essentials as create: a place, an online link, or "to be
+    // announced" are all valid; a city is no longer required.
+    const essentials = validateEssentials({
+      name,
+      eventDate,
+      startTime,
+      endTime,
+      locationMode,
+      venue,
+      meetingUrl,
+    });
+    if (essentials) return essentials;
+    if (
+      locationMode === "venue" &&
+      selectedCity?.addressLocality.trim() &&
+      !selectedCity.addressCountry.trim()
+    )
+      return "Please choose the event's country";
     if (capacity !== null && capacity < 1)
       return "Capacity must be at least 1 attendee";
     if (!isFree && ticketUrl.trim() && !isHttpUrl(ticketUrl.trim()))
@@ -253,28 +339,49 @@ export function EditEventForm({ event }: EditEventFormProps) {
       );
       const isoEnd = zonedTimeToUtcIso(eventDate, endTime, effectiveTimezone);
 
-      await updateEvent(event.id, {
+      const atVenue = locationMode === "venue";
+      const categoryChanged =
+        category !== initialCategory ||
+        tags.length !== initialTags.length ||
+        tags.some((t, i) => t !== initialTags[i]);
+      const patch: UpdateEventInput = {
         name: name.trim(),
         description: description.trim(),
         startDate: isoStart,
         endDate: isoEnd,
-        category: category || null,
-        keywords: tags,
+        ...(categoryChanged
+          ? { category: category || null, keywords: tags }
+          : {}),
         ...(uploadedImage !== undefined ? { image: uploadedImage } : {}),
+        ...(themeChanged
+          ? { coverGradient: themeList[themeIndex].gradient }
+          : {}),
         maximumAttendeeCapacity: capacity,
         isFree,
         ticketUrl: !isFree && ticketUrl.trim() ? ticketUrl.trim() : null,
+        visibility,
+        requiresApproval,
         isOnline,
-        venue: venue.trim(),
-        streetAddress: address.trim(),
-        placeId,
+        venue: atVenue ? venue.trim() : "",
+        streetAddress: atVenue ? address.trim() : "",
+        placeId: atVenue ? placeId : null,
         calendarId,
-        addressLocality: normaliseCity(selectedCity)?.addressLocality,
-        addressCountry: normaliseCity(selectedCity)?.addressCountry,
-        timezone: isOnline ? null : selectedTimezone,
+        // Only send the circle when it changed, so an untouched form never
+        // rewrites a link the picker could not load.
+        ...(circleId !== (event.eventCircleId ?? null) ? { circleId } : {}),
+        addressLocality: atVenue
+          ? normaliseCity(selectedCity)?.addressLocality
+          : undefined,
+        addressCountry: atVenue
+          ? normaliseCity(selectedCity)?.addressCountry
+          : undefined,
+        timezone: atVenue ? selectedTimezone : null,
         meetingUrl: isOnline ? meetingUrl.trim() : null,
-        meetingPlatform: isOnline ? meetingPlatform : null,
-      });
+        meetingPlatform: isOnline
+          ? (meetingPlatformFromUrl(meetingUrl) ?? meetingPlatform)
+          : null,
+      };
+      await updateEvent(event.id, patch);
 
       toast.success("Event updated");
       router.push(`/events/${event.id}`);
@@ -325,12 +432,31 @@ export function EditEventForm({ event }: EditEventFormProps) {
             </div>
           )}
 
-          <CoverImageUpload
-            coverImage={coverImage}
-            gradient={event.coverGradient || "var(--event-primary)"}
-            onImageUpload={handleImageUpload}
-            onRemoveImage={removeCoverImage}
-          />
+          <div id="edit-section-cover">
+            <CoverImageUpload
+              coverImage={coverImage}
+              gradient={
+                themeChanged
+                  ? themeList[themeIndex].gradient
+                  : event.coverGradient || "var(--event-primary)"
+              }
+              onImageUpload={handleImageUpload}
+              onRemoveImage={removeCoverImage}
+            />
+          </div>
+
+          {!coverImage && (
+            <div id="edit-section-theme">
+              <ThemeSelector
+                themes={themeList}
+                selectedIndex={themeIndex}
+                onSelect={(i) => {
+                  setThemeIndex(i);
+                  setThemeChanged(true);
+                }}
+              />
+            </div>
+          )}
 
           <Input
             value={name}
@@ -381,29 +507,57 @@ export function EditEventForm({ event }: EditEventFormProps) {
             />
           </button>
 
-          <button
-            type="button"
-            onClick={() => setShowLocationModal(true)}
-            className="block w-full text-left mb-6 sm:mb-8"
-          >
-            <NyuchiMetaTile
-              icon={isOnline ? Video : MapPin}
-              primary={isOnline ? "Online event" : venue || "Add a venue"}
-              secondary={
-                isOnline
-                  ? meetingUrl || "Add a meeting link"
-                  : selectedCity
-                    ? `${selectedCity.addressLocality}, ${selectedCity.addressCountry}`
-                    : "Add a city"
+          <div id="edit-section-location" className="mb-6 sm:mb-8">
+            <WherePicker
+              mode={locationMode}
+              onModeChange={(m) => {
+                setLocationMode(m);
+                if (m === "venue" && !venue) setShowLocationModal(true);
+              }}
+              venue={venue}
+              venueDetail={
+                selectedCity
+                  ? `${selectedCity.addressLocality}, ${selectedCity.addressCountry}`
+                  : address
               }
-              trailing={
-                <Pencil className="w-4 h-4 text-muted-foreground" aria-hidden />
-              }
+              onChooseVenue={() => setShowLocationModal(true)}
+              meetingUrl={meetingUrl}
+              onMeetingUrlChange={setMeetingUrl}
             />
-          </button>
+          </div>
+
+          {myCircles.length > 0 && (
+            <div id="edit-section-circle" className="mb-6 sm:mb-8">
+              <label
+                htmlFor="edit-event-circle"
+                className="block text-sm font-medium text-foreground mb-1.5"
+              >
+                Circle <span className="text-text-secondary">(optional)</span>
+              </label>
+              <Select
+                value={circleId ?? "none"}
+                onValueChange={(v) => setCircleId(v === "none" ? null : v)}
+              >
+                <SelectTrigger id="edit-event-circle" className="w-full">
+                  <SelectValue placeholder="No circle" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">No circle</SelectItem>
+                  {myCircles.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="mt-1 text-sm text-text-secondary">
+                The event shows on that circle&apos;s page.
+              </p>
+            </div>
+          )}
 
           {myCalendars.length > 0 && (
-            <div className="mb-6 sm:mb-8">
+            <div id="edit-section-calendar" className="mb-6 sm:mb-8">
               <label
                 htmlFor="edit-event-calendar"
                 className="block text-sm font-medium text-foreground mb-1.5"
@@ -451,6 +605,50 @@ export function EditEventForm({ event }: EditEventFormProps) {
           </div>
 
           <Card
+            id="edit-section-visibility"
+            className="border-0 mb-4"
+            style={{ backgroundColor: "var(--event-surface)" }}
+          >
+            <CardContent className="p-0 divide-y divide-elevated">
+              <label
+                htmlFor="edit-event-public"
+                className="w-full px-4 py-3.5 flex items-center gap-3 cursor-pointer"
+              >
+                <span className="flex-1">
+                  <span className="block font-medium">Public</span>
+                  <span className="block text-sm text-text-secondary">
+                    Listed in Discover. Off: only people with the link.
+                  </span>
+                </span>
+                <Switch
+                  id="edit-event-public"
+                  checked={visibility === "public"}
+                  onCheckedChange={(on) =>
+                    setVisibility(on ? "public" : "private")
+                  }
+                />
+              </label>
+              <label
+                htmlFor="edit-event-approval"
+                className="w-full px-4 py-3.5 flex items-center gap-3 cursor-pointer"
+              >
+                <span className="flex-1">
+                  <span className="block font-medium">Require approval</span>
+                  <span className="block text-sm text-text-secondary">
+                    Approve each registration yourself.
+                  </span>
+                </span>
+                <Switch
+                  id="edit-event-approval"
+                  checked={requiresApproval}
+                  onCheckedChange={setRequiresApproval}
+                />
+              </label>
+            </CardContent>
+          </Card>
+
+          <Card
+            id="edit-section-capacity"
             className="border-0 mb-8"
             style={{ backgroundColor: "var(--event-surface)" }}
           >

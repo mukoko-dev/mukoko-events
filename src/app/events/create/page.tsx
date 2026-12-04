@@ -1,60 +1,36 @@
 "use client";
 
-import { useState } from "react";
 import dynamic from "next/dynamic";
 import { AuthGuard } from "@/components/auth/auth-guard";
-import { useAuth } from "@/components/auth/auth-context";
-import { NamePrompt } from "@/components/prompts/name-prompt";
-import { NyuchiOnboardingStep } from "@/components/ui/nyuchi-onboarding-step";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const CreateEventForm = dynamic(() => import("./create-event-form"), {
   ssr: false,
   loading: () => (
     <div className="max-w-150 mx-auto px-4 pb-24 space-y-4">
-      <Skeleton className="h-50 w-full rounded-2xl" />
+      <Skeleton className="h-5 w-72" />
       <Skeleton className="h-14 w-full rounded-xl" />
-      <div className="flex gap-2">
-        <Skeleton className="h-12 flex-1 rounded-xl" />
-        <Skeleton className="h-12 w-28 rounded-xl" />
-      </div>
-      <Skeleton className="h-10 w-64" />
-      <Skeleton className="h-14 w-full rounded-xl" />
-      <Skeleton className="h-14 w-full rounded-xl" />
-      <Skeleton className="h-14 w-full rounded-xl" />
-      <Skeleton className="h-14 w-full rounded-xl" />
+      <Skeleton className="h-12 w-full rounded-xl" />
       <Skeleton className="h-5 w-32 mt-2" />
-      <Skeleton className="h-36 w-full rounded-xl" />
+      <div className="grid grid-cols-3 gap-2">
+        <Skeleton className="h-12 rounded-xl" />
+        <Skeleton className="h-12 rounded-xl" />
+        <Skeleton className="h-12 rounded-xl" />
+      </div>
+      <Skeleton className="h-14 w-full rounded-xl" />
     </div>
   ),
 });
 
-function CreateEventContent() {
-  const { user } = useAuth();
-  const [nameProvided, setNameProvided] = useState(false);
-  const needsName = !user?.name || user.name === "User";
-
-  if (needsName && !nameProvided) {
-    return (
-      <div className="max-w-100 mx-auto">
-        <NyuchiOnboardingStep
-          illustration="🎉"
-          title="Before you create an event"
-          description="We need your name so attendees know who's hosting."
-        >
-          <NamePrompt onComplete={() => setNameProvided(true)} />
-        </NyuchiOnboardingStep>
-      </div>
-    );
-  }
-
-  return <CreateEventForm />;
-}
-
+/**
+ * Create an event. Signed-in only, and nothing else first: no separate
+ * name/profile/entity step. A host without a name on their account is asked
+ * for it inline on the same screen (see create-event-form.tsx).
+ */
 export default function CreateEventPage() {
   return (
     <AuthGuard>
-      <CreateEventContent />
+      <CreateEventForm />
     </AuthGuard>
   );
 }

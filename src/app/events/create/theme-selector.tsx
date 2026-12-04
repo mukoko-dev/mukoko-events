@@ -40,22 +40,36 @@ export function ThemeSelector({
           <div className="font-medium truncate">{current.name}</div>
         </div>
         <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon-sm" onClick={prev}>
-            <ChevronLeft className="w-4 h-4" />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={prev}
+            aria-label="Previous theme"
+          >
+            <ChevronLeft className="w-4 h-4" aria-hidden />
           </Button>
-          <Button variant="ghost" size="icon-sm" onClick={next}>
-            <ChevronRight className="w-4 h-4" />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={next}
+            aria-label="Next theme"
+          >
+            <ChevronRight className="w-4 h-4" aria-hidden />
           </Button>
         </div>
       </div>
       <Button
+        type="button"
         variant="ghost"
         size="icon"
         onClick={randomize}
         className="w-12 h-14 rounded-xl bg-surface"
         title="Randomize theme"
+        aria-label="Random theme"
       >
-        <Shuffle className="w-5 h-5 text-text-secondary" />
+        <Shuffle className="w-5 h-5 text-text-secondary" aria-hidden />
       </Button>
     </div>
   );

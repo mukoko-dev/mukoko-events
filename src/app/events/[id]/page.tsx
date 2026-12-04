@@ -127,14 +127,29 @@ export async function generateMetadata({
 
   const eventUrl = `${SITE_URL}/events/${event.id}`;
   const shortUrl = `${SITE_URL}/e/${event.shortCode}`;
-  const description = `${event.name} on ${event.date.full} at ${event.location.name}, ${event.location.addressLocality}. ${event.description.slice(0, 150)}...`;
+  // Quick-created events may be online or "to be announced" and may have no
+  // description yet; never render "at , ." or a dangling ellipsis.
+  const isOnline = event.eventAttendanceMode === "OnlineEventAttendanceMode";
+  const placeLabel = isOnline
+    ? "Online"
+    : [event.location.name, event.location.addressLocality]
+        .filter(Boolean)
+        .join(", ") || "location to be announced";
+  const blurb = event.description
+    ? ` ${event.description.slice(0, 150)}${event.description.length > 150 ? "…" : ""}`
+    : "";
+  const description = `${event.name} on ${event.date.full} · ${placeLabel}.${blurb}`;
 
   // Generate dynamic OG image URL with mineral gradient
   const ogImageParams = new URLSearchParams({
     title: event.name,
-    subtitle: `${event.date.full} at ${event.location.name}`,
+    subtitle: `${event.date.full} · ${placeLabel}`,
     date: `${event.date.day} ${event.date.month}`,
-    location: `${event.location.addressLocality}, ${event.location.addressCountry}`,
+    location: isOnline
+      ? "Online"
+      : [event.location.addressLocality, event.location.addressCountry]
+          .filter(Boolean)
+          .join(", "),
     category: event.category,
     url: shortUrl.replace(/^https?:\/\//, ""),
     gradient: "mixed",
@@ -155,7 +170,7 @@ export async function generateMetadata({
       event.location.addressCountry,
       "events",
       "Mukoko Events",
-    ],
+    ].filter(Boolean),
     openGraph: {
       title: event.name,
       description,
