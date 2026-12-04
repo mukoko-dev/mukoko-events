@@ -48,6 +48,22 @@ export function verificationTierLevel(raw: unknown): number {
   return level;
 }
 
+/**
+ * The legacy tier at which a subject counts as "verified": 2 (`otp`).
+ *
+ * In the assurance model (mukoko-dev/nyuchi-identity#23) legacy tier 1
+ * (`community`) is an attestation, not a proven level, and legacy tier 2 is
+ * assurance level 1 — the first proven level. Every "is this verified?" check
+ * in the app goes through {@link isVerifiedTier} so the host card and the
+ * entity lists can no longer disagree (#151).
+ */
+export const VERIFIED_MIN_TIER = 2;
+
+/** True when a raw legacy `verificationTier` is a proven level (≥ 2). */
+export function isVerifiedTier(raw: unknown): boolean {
+  return verificationTierLevel(raw) >= VERIFIED_MIN_TIER;
+}
+
 /** Map a raw tier value to the `nyuchi-verified-badge` tier code. */
 export function verificationTierCode(raw: unknown): VerificationTier {
   return TIER_CODES[verificationTierLevel(raw)];

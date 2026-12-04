@@ -14,6 +14,7 @@ import { personsCollection } from "@/lib/mongo/databases";
 import { listHostEntitiesForPerson } from "@/lib/mongo/entities";
 import { isDevBypass, DEV_WORKOS_ID } from "@/lib/auth/dev";
 import type { EntityType } from "@/lib/mongo/types";
+import { isVerifiedTier } from "@/lib/kweli";
 
 export interface HostEntityOption {
   id: string;
@@ -55,7 +56,7 @@ export async function getMyHostEntities(): Promise<HostEntityOption[]> {
       entityType: e.entityType,
       logo: extractLogo(e.logo),
       description: e.description ?? null,
-      verified: (e.bundu?.verificationTier ?? 0) >= 2,
+      verified: isVerifiedTier(e.bundu?.verificationTier),
     }));
   } catch (err) {
     console.error("[mukoko] getMyHostEntities failed:", err);
