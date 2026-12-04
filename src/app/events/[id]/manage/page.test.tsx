@@ -7,7 +7,12 @@ vi.mock("server-only", () => ({}));
 const section = vi.hoisted(() => ({ value: "overview" }));
 vi.mock("next/navigation", () => ({
   useParams: () => ({ id: "event-1" }),
-  useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({
+    push: vi.fn(),
+    back: vi.fn(),
+    replace: vi.fn(),
+    refresh: vi.fn(),
+  }),
   useSearchParams: () => new URLSearchParams(`section=${section.value}`),
 }));
 
@@ -58,7 +63,8 @@ const event = {
 vi.mock("@/app/actions/discovery", () => ({
   findEventAction: vi.fn(async () => event),
 }));
-vi.mock("@/app/actions/events", () => ({ updateEvent: vi.fn() }));
+const updateEvent = vi.hoisted(() => vi.fn());
+vi.mock("@/app/actions/events", () => ({ updateEvent }));
 const getEventRegistrationsAction = vi.hoisted(() => vi.fn());
 vi.mock("@/app/actions/host-registrations", () => ({
   canManageEventAction: vi.fn(async () => true),
@@ -66,7 +72,8 @@ vi.mock("@/app/actions/host-registrations", () => ({
   updateRegistrationStatusAction: vi.fn(),
   checkinRegistrationAction: vi.fn(),
 }));
-vi.mock("@/lib/api", () => ({ deleteEvent: vi.fn() }));
+const deleteEvent = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/api", () => ({ deleteEvent }));
 
 import ManageEventPage from "./page";
 
@@ -176,5 +183,25 @@ describe("manage page: no dead-end controls", () => {
     expect(send).toBeEnabled();
     fireEvent.click(send);
     expect(toast.info).toHaveBeenCalledWith("No confirmed guests to email yet");
+  });
+});
+
+describe("manage page: cancelling is not deleting", () => {
+  it("Cancel Event marks the event cancelled and never deletes it", async () => {
+    updateEvent.mockResolvedValue({ id: "event-1", event });
+    renderSection("settings");
+    fireEvent.click(await screen.findByText("Cancel Event"));
+    const dialog = await screen.findByText("Cancel Event?");
+    expect(dialog).toBeInTheDocument();
+    const buttons = screen.getAllByRole("button", { name: /^cancel event$/i });
+    fireEvent.click(buttons[buttons.length - 1]);
+
+    await vi.waitFor(() =>
+      expect(updateEvent).toHaveBeenCalledWith("event-1", {
+        status: "cancelled",
+      }),
+    );
+    expect(deleteEvent).not.toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith("Event cancelled");
   });
 });

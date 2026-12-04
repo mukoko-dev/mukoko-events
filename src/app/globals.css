@@ -249,6 +249,7 @@
   --info: #00b0ff;
   --warning: #ffd866;
   --error: #f2b8b5;
+  --error-foreground: #490e0b; /* 9.1:1 on --error — AAA */
   --status-syncing: #36abba; /* live sync in progress */
   --status-offline: #ba9570; /* disconnected */
   --status-neutral: #a09c93; /* idle / inactive */
@@ -344,6 +345,7 @@
   --info: #00b0ff;
   --warning: #ffd866;
   --error: #f2b8b5;
+  --error-foreground: #490e0b; /* 9.1:1 on --error — AAA */
   --status-syncing: #36abba;
   --status-offline: #ba9570;
   --status-neutral: #a09c93;
@@ -418,6 +420,7 @@
   --info: #0047ab;
   --warning: #7a5c00;
   --error: #701612; /* 9.1:1 on base, 7.6:1 over a 10% error tint — AAA */
+  --error-foreground: #ffffff; /* 11.6:1 on --error — AAA */
   --status-syncing: #1c5962;
   --status-offline: #674c32;
   --status-neutral: #55514b;
@@ -516,6 +519,11 @@
   --color-info: var(--info);
   --color-warning: var(--warning);
   --color-error: var(--error);
+  /* `destructive` (shadcn naming in ui-variants, badges, buttons) is the same
+     AAA error colour; it was referenced but never defined, so it rendered
+     uncoloured. */
+  --color-destructive: var(--error);
+  --color-destructive-foreground: var(--error-foreground);
   --color-status-syncing: var(--status-syncing);
   --color-status-offline: var(--status-offline);
   --color-status-neutral: var(--status-neutral);

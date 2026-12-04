@@ -383,6 +383,29 @@ function ManageEventContent() {
     }
   };
 
+  // Cancelling keeps the event (and its guest list) and marks it cancelled
+  // (schema.org EventCancelled), so the page says so instead of 404ing for
+  // people who already have the link. Deleting is the separate Danger Zone
+  // action. Afterwards, open an email to confirmed guests to tell them.
+  const handleCancelEvent = async () => {
+    setActionLoading(true);
+    try {
+      await updateEvent(event.id, { status: "cancelled" });
+      setShowCancelConfirm(false);
+      toast.success("Event cancelled");
+      handleEmailGuests(
+        `Hi everyone,\n\nUnfortunately ${event.name} on ${event.date.full} has been cancelled. Sorry for the change of plans.\n\nBest regards`,
+      );
+      router.refresh();
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Could not cancel the event",
+      );
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const handleSendBlast = () => {
     if (!blastMessage.trim()) return;
     if (handleEmailGuests(blastMessage)) setBlastMessage("");
@@ -1278,7 +1301,7 @@ function ManageEventContent() {
                   <div>
                     <div className="font-medium">Cancel Event</div>
                     <div className="text-sm text-text-secondary">
-                      Notify all registered attendees
+                      Mark it cancelled and email guests
                     </div>
                   </div>
                 </button>
@@ -1366,7 +1389,7 @@ function ManageEventContent() {
                 <button
                   onClick={handleDeleteEvent}
                   disabled={actionLoading}
-                  className="flex-1 px-4 py-3 rounded-xl bg-red-500 text-white font-medium hover:bg-red-600 transition-colors disabled:opacity-50"
+                  className="flex-1 px-4 py-3 rounded-xl bg-destructive text-destructive-foreground font-medium hover:bg-destructive/90 transition-colors disabled:opacity-50"
                 >
                   {actionLoading ? "Deleting..." : "Delete"}
                 </button>
@@ -1381,8 +1404,9 @@ function ManageEventContent() {
             <div className="bg-elevated rounded-2xl p-6 max-w-md w-full">
               <h3 className="text-xl font-bold mb-2">Cancel Event?</h3>
               <p className="text-text-secondary mb-6">
-                This will cancel &quot;{event.name}&quot; and notify all
-                registered attendees. This action cannot be undone.
+                &quot;{event.name}&quot; will show as cancelled to everyone with
+                the link, and your email app opens so you can tell confirmed
+                guests.
               </p>
               <div className="flex gap-3">
                 <button
@@ -1392,9 +1416,9 @@ function ManageEventContent() {
                   Go Back
                 </button>
                 <button
-                  onClick={handleDeleteEvent}
+                  onClick={handleCancelEvent}
                   disabled={actionLoading}
-                  className="flex-1 px-4 py-3 rounded-xl bg-red-500 text-white font-medium hover:bg-red-600 transition-colors disabled:opacity-50"
+                  className="flex-1 px-4 py-3 rounded-xl bg-destructive text-destructive-foreground font-medium hover:bg-destructive/90 transition-colors disabled:opacity-50"
                 >
                   {actionLoading ? "Cancelling..." : "Cancel Event"}
                 </button>
