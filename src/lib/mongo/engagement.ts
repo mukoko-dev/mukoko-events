@@ -325,10 +325,20 @@ export async function submitEventReview(
 }
 
 /** Increment a review's plaintext helpful counter (post-E2E). Best-effort. */
-export async function markReviewHelpful(reviewId: string): Promise<void> {
+export async function markReviewHelpful(
+  reviewId: string,
+  voterPersonId: string,
+): Promise<void> {
   const reviews = await reviewsCollection();
+  // Only a review a reader can see counts, and never the author's own vote.
   await reviews.updateOne(
-    { _id: reviewId },
+    {
+      _id: reviewId,
+      isActive: true,
+      visibility: "public",
+      moderationStatus: { $ne: "removed" },
+      reviewerPersonId: { $ne: voterPersonId },
+    },
     { $inc: { helpfulCount: 1 }, $set: { updatedAt: new Date() } },
   );
 }

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  isVerifiedTier,
   kweliVerifyUrl,
   verificationTierCode,
   verificationTierLevel,
@@ -70,5 +71,20 @@ describe("kweliVerifyUrl", () => {
     expect(kweliVerifyUrl({ placeId: "a b&c" })).toBe(
       "https://kweli.mukoko.com/en/verify?place=a%20b%26c&source=nhimbe",
     );
+  });
+});
+
+describe("isVerifiedTier (#151: one threshold everywhere)", () => {
+  it("counts a proven level (legacy tier 2+) as verified", () => {
+    expect(isVerifiedTier(2)).toBe(true);
+    expect(isVerifiedTier(4)).toBe(true);
+    expect(isVerifiedTier("3")).toBe(true);
+  });
+
+  it("does not count community (tier 1, an attestation) or absence", () => {
+    expect(isVerifiedTier(1)).toBe(false);
+    expect(isVerifiedTier(0)).toBe(false);
+    expect(isVerifiedTier(undefined)).toBe(false);
+    expect(isVerifiedTier("garbage")).toBe(false);
   });
 });

@@ -22,6 +22,7 @@ import {
   setDefaultHostEntityForPerson,
 } from "@/lib/mongo/entities";
 import type { EntityMembershipRole, EntityType } from "@/lib/mongo/types";
+import { isVerifiedTier } from "@/lib/kweli";
 
 /** Client-safe row for the entity-management list (no `server-only` types). */
 export interface ManagedHostEntity {
@@ -65,7 +66,7 @@ export async function getMyEntityManagement(): Promise<EntityManagement> {
       role,
       isDefault: entity._id === defaultEntityId,
       editable: canManageHostEntity(role, entity.entityType),
-      verified: (entity.bundu?.verificationTier ?? 0) >= 2,
+      verified: isVerifiedTier(entity.bundu?.verificationTier),
       memberCount: entity.memberCount ?? null,
     }));
 
