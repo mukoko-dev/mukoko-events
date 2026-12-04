@@ -2,10 +2,10 @@
 #
 # CodeQL runs as GitHub's default setup (repo settings), and secret scanning,
 # push protection and Dependabot security updates are on in the repo settings,
-# so they are not repeated here. This workflow adds the two CI gaps:
+# so they are not repeated here. Dependency review on pull requests already
+# runs through the org ruleset (nyuchi/.github dependency-review.yml, the
+# "review" check), so it is not repeated either. This workflow adds one gap:
 #
-#   - dependency review on every pull request: a PR that adds a dependency
-#     with a known high or critical advisory fails before it merges;
 #   - an `npm audit` of the production tree (high and above) on pull
 #     requests, the merge queue, pushes to main and once a week, so a new
 #     advisory against something already installed shows up even when
@@ -34,21 +34,6 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  dependency-review:
-    name: Dependency review
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Review dependency changes
-        uses: actions/dependency-review-action@v4
-        with:
-          fail-on-severity: high
-
   npm-audit:
     name: npm audit (production, high+)
     runs-on: ubuntu-latest
@@ -56,10 +41,10 @@ jobs:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '20'
 
