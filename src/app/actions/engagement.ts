@@ -127,12 +127,19 @@ export async function submitEventReviewAction(
 /**
  * Mark a review "helpful" — now that E2E is disabled on engagements, the review
  * carries a plaintext `helpfulCount` we can increment. Best-effort.
+ *
+ * A server action is a public endpoint: only a signed-in person may vote, and
+ * only on a public, active, not-removed review that is not their own (#196).
  */
 export async function markReviewHelpfulAction(
   reviewId: string,
 ): Promise<{ message: string }> {
+  if (typeof reviewId !== "string" || !reviewId || reviewId.length > 200)
+    return { message: "ok" };
+  const voterId = await resolveViewerPersonId();
+  if (!voterId) return { message: "ok" };
   try {
-    await markReviewHelpful(reviewId);
+    await markReviewHelpful(reviewId, voterId);
   } catch {
     // Best-effort; the component keeps its optimistic UI regardless.
   }
