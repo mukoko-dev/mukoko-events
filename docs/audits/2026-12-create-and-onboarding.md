@@ -18,15 +18,15 @@ comes from; the "after" behaviour is covered by vitest (see the last section).
 
 ## Summary
 
-| | Before | After |
-| --- | --- | --- |
-| Screens to publish (signed in, name on account) | 3 wizard steps + 3 required modals (category, date & time, location) = **6** | **1** |
-| Screens when the account has no name | 7 (a separate name gate first) | 1 (inline "Your name" field) |
-| Inputs a host must give | name, category, date, venue name, city (start/end prefilled) = **5**, plus 3 Continue/Publish presses | name, date, a "where" choice = **3**, plus 1 Publish press |
-| "Where" options | a venue **and** one of the seeded cities, or online + link | a place, an online link, or **To be announced** |
-| City required | yes, even for a hand-typed venue | no |
-| After publishing | "Event published!" interstitial, then View event / My events | the manage overview: "Your event is live" + optional "Make it better" checklist |
-| Add later | cover, description, category, date, location, capacity, tickets, calendar | all of those **plus** theme, circle, visibility and approval; each linked from the checklist |
+|                                                 | Before                                                                                                | After                                                                                        |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Screens to publish (signed in, name on account) | 3 wizard steps + 3 required modals (category, date & time, location) = **6**                          | **1**                                                                                        |
+| Screens when the account has no name            | 7 (a separate name gate first)                                                                        | 1 (inline "Your name" field)                                                                 |
+| Inputs a host must give                         | name, category, date, venue name, city (start/end prefilled) = **5**, plus 3 Continue/Publish presses | name, date, a "where" choice = **3**, plus 1 Publish press                                   |
+| "Where" options                                 | a venue **and** one of the seeded cities, or online + link                                            | a place, an online link, or **To be announced**                                              |
+| City required                                   | yes, even for a hand-typed venue                                                                      | no                                                                                           |
+| After publishing                                | "Event published!" interstitial, then View event / My events                                          | the manage overview: "Your event is live" + optional "Make it better" checklist              |
+| Add later                                       | cover, description, category, date, location, capacity, tickets, calendar                             | all of those **plus** theme, circle, visibility and approval; each linked from the checklist |
 
 ## 1. Landing to sign-in
 
@@ -65,11 +65,11 @@ returns to `/events/create`.
 
 `create-event-form.tsx`, a three-step wizard (`wizard-step-indicator.tsx`):
 
-| Step | Shown | Blocking validation (`validateStep`) |
-| --- | --- | --- |
-| 1 About | cover upload, theme selector, name, category row, description row | name **and category** |
-| 2 When & where | date row (opens `DateTimeModal`), location row (opens `LocationModal`) | date, end > start, **venue and city**, or online + valid URL |
-| 3 Hosting | host mode, calendar (if any), public/private, approval, tickets, capacity | capacity >= 1, ticket URL, entity picked for org/family |
+| Step           | Shown                                                                     | Blocking validation (`validateStep`)                         |
+| -------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| 1 About        | cover upload, theme selector, name, category row, description row         | name **and category**                                        |
+| 2 When & where | date row (opens `DateTimeModal`), location row (opens `LocationModal`)    | date, end > start, **venue and city**, or online + valid URL |
+| 3 Hosting      | host mode, calendar (if any), public/private, approval, tickets, capacity | capacity >= 1, ticket URL, entity picked for org/family      |
 
 Findings:
 
@@ -116,7 +116,7 @@ Findings:
 Fixed in this change:
 
 - **Edit could not save a venue-less or city-less event** (same `venue &&
-  city` rule as create), so a "to be announced" event would have been stuck.
+city` rule as create), so a "to be announced" event would have been stuck.
   The edit form now uses the same `validateEssentials` and the same
   `WherePicker`.
 - **Edit wrote the category fallback back as a category.** The mapper falls
@@ -203,3 +203,23 @@ picker around the modal, changed.
 5. AGENTS.md still says "Target `staging`", while the repo is trunk-based on
    `main`. Also, `next dev` regenerates AGENTS.md (`agentRules`); consider
    `agentRules: false` in `next.config.ts`.
+
+## 9. Follow-ups (owner approved)
+
+- **Decision 3: hide.** The manage page no longer shows controls that do
+  nothing. Hidden: Clone Event, the custom URL "Update", the Embed card, the
+  referrals "Learn More" link, "Schedule Feedback Email", "Customize Email",
+  the local-only waitlist switch, the guest list's Filter/Download icons and
+  "Guests Shown", and the blasts "Manage Reminders"/"Configure Feedback".
+  Wired: "New Ticket Type" is now "Edit tickets" (`/edit?focus=tickets`),
+  the guests "Invite Guests" shares the link, and the blast box has a Send
+  button. The waitlist already opens automatically when a capped event is
+  full, and the capacity card says so. Covered by
+  `src/app/events/[id]/manage/page.test.tsx`.
+- **Error contrast.** Error text uses `text-error` (with `bg-error/10` and
+  `border-error/*`), and the light `--error` is now `#701612` (9.1:1 on the
+  base surface, 7.6:1 over a 10% tint). `src/__tests__/error-contrast.test.ts`
+  pins both themes at 7:1.
+- **Decision 5: done.** AGENTS.md, CONTRIBUTING.md and RELEASES.md describe
+  the trunk-based flow on `main`, and `next.config.ts` sets
+  `agentRules: false`.
