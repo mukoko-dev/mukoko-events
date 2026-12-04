@@ -154,6 +154,6 @@ Released under the MIT License — see **[LICENSE](./LICENSE)**.
 
 <div align="center">
 
-**Mukoko Events** is a [Mukoko](https://mukoko.com) product by [Nyuchi Web Services](https://nyuchi.com).
+**Mukoko Events** is a [Mukoko](https://mukoko.com) product by [Nyuchi Web Services](https://www.nyuchi.com).
 
 </div>
