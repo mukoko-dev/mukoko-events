@@ -44,8 +44,8 @@ export function AuthGuard({ children, requiredRole }: AuthGuardProps) {
   if (requiredRole && (!user || !hasPermission(user.role, requiredRole))) {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center text-center px-6">
-        <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-red-500/10 flex items-center justify-center">
-          <ShieldAlert className="w-8 h-8 text-red-400" />
+        <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-error/10 flex items-center justify-center">
+          <ShieldAlert className="w-8 h-8 text-error" />
         </div>
         <h1 className="text-2xl font-bold mb-2">Not authorized</h1>
         <p className="text-text-secondary max-w-md">

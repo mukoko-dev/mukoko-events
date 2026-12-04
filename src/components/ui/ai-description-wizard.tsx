@@ -389,7 +389,7 @@ export function AIDescriptionWizard({
               (isProGateMessage(error) ? (
                 <UpgradeToProAlert message={error} />
               ) : (
-                <div className="bg-red-500/10 text-red-500 px-4 py-3 rounded-xl text-sm">
+                <div className="bg-error/10 text-error px-4 py-3 rounded-xl text-sm">
                   {error}
                 </div>
               ))}
@@ -497,7 +497,7 @@ export function AIDescriptionWizard({
             (isProGateMessage(error) ? (
               <UpgradeToProAlert message={error} />
             ) : (
-              <div className="bg-red-500/10 text-red-500 px-4 py-3 rounded-xl text-sm">
+              <div className="bg-error/10 text-error px-4 py-3 rounded-xl text-sm">
                 {error}
               </div>
             ))}

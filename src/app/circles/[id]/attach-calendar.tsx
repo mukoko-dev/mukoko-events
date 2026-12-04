@@ -101,7 +101,7 @@ export function AttachCalendar({
         <Plus className="w-4 h-4" aria-hidden />
         Create a calendar for this circle
       </Button>
-      {error && <p className="w-full text-sm text-red-400">{error}</p>}
+      {error && <p className="w-full text-sm text-error">{error}</p>}
       <CreateCalendarModal
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}

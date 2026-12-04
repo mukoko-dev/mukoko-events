@@ -425,7 +425,7 @@ export function EditEventForm({ event, focus = null }: EditEventFormProps) {
           {error && (
             <div
               ref={errorRef}
-              className="mb-6 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-400"
+              className="mb-6 flex items-start gap-2 rounded-xl border border-error/30 bg-error/10 p-4 text-sm text-error"
             >
               <AlertCircle className="w-4.5 h-4.5 shrink-0 mt-0.5" />
               {error}

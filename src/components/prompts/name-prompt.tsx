@@ -66,7 +66,7 @@ export function NamePrompt({ onComplete }: NamePromptProps) {
           {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Continue"}
         </Button>
       </div>
-      {error && <p className="text-red-400 text-sm">{error}</p>}
+      {error && <p className="text-error text-sm">{error}</p>}
     </form>
   );
 }

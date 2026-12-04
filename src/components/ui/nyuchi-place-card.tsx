@@ -145,7 +145,7 @@ export function NyuchiPlaceCard({
           {openNow != null && (
             <span
               className={
-                openNow ? "text-[var(--color-malachite)]" : "text-red-400"
+                openNow ? "text-[var(--color-malachite)]" : "text-error"
               }
             >
               {openNow ? "Open" : "Closed"}
@@ -212,7 +212,7 @@ export function NyuchiPlaceCard({
           <span
             className={cn(
               "text-[10px] font-medium",
-              openNow ? "text-[var(--color-malachite)]" : "text-red-400",
+              openNow ? "text-[var(--color-malachite)]" : "text-error",
             )}
           >
             {openNow ? "Open" : "Closed"}

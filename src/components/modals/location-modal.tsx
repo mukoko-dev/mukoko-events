@@ -173,7 +173,7 @@ export function LocationModal({
                 className="w-full px-4 py-3 bg-surface text-foreground placeholder:text-text-tertiary rounded-xl border border-border outline-none focus-visible:ring-2 focus-visible:ring-ring/50 text-base"
               />
               {meetingUrl.trim() && !isValidMeetingUrl(meetingUrl) ? (
-                <p className="text-xs text-red-400 mt-2">
+                <p className="text-xs text-error mt-2">
                   Please enter a valid URL starting with https://
                 </p>
               ) : (

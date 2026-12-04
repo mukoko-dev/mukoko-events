@@ -106,7 +106,7 @@ export default function CirclesIndexClient() {
       {isAuthenticated && !loading && error && (
         <Card className="border-0 bg-surface">
           <CardContent className="p-6">
-            <p className="text-red-400 text-sm">{error}</p>
+            <p className="text-error text-sm">{error}</p>
           </CardContent>
         </Card>
       )}

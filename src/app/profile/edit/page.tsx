@@ -702,7 +702,7 @@ function ProfileEditContent() {
       {error && (
         <div
           role="alert"
-          className="mb-6 rounded-[var(--radius-lg,14px)] border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          className="mb-6 rounded-[var(--radius-lg,14px)] border border-error/40 bg-error/10 px-4 py-3 text-sm text-error"
         >
           {error}
         </div>

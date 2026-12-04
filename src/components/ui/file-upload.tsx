@@ -116,7 +116,7 @@ function FileUpload({
       {error && (
         <div
           data-slot="file-upload-error"
-          className="flex items-center gap-2 text-sm text-red-400"
+          className="flex items-center gap-2 text-sm text-error"
         >
           <AlertCircle className="size-4" />
           {error}

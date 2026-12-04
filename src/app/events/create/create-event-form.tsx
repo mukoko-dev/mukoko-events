@@ -1006,14 +1006,14 @@ export default function CreateEventForm() {
           {error && (
             <div
               ref={errorRef}
-              className="mb-4 p-4 bg-red-500/10 border border-red-500/30 rounded-xl flex items-start gap-3"
+              className="mb-4 p-4 bg-error/10 border border-error/30 rounded-xl flex items-start gap-3"
               role="alert"
             >
               <AlertCircle
-                className="w-5 h-5 text-red-400 shrink-0 mt-0.5"
+                className="w-5 h-5 text-error shrink-0 mt-0.5"
                 aria-hidden
               />
-              <p className="text-red-400 text-sm">{error}</p>
+              <p className="text-error text-sm">{error}</p>
             </div>
           )}
         </div>

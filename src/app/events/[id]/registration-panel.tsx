@@ -155,8 +155,8 @@ export function RegistrationPanel({
         }
       />
       {error && (
-        <div className="mt-2 rounded-lg bg-red-500/10 p-2">
-          <span className="text-sm text-red-400">{error}</span>
+        <div className="mt-2 rounded-lg bg-error/10 p-2">
+          <span className="text-sm text-error">{error}</span>
         </div>
       )}
     </div>

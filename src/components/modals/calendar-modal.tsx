@@ -283,7 +283,7 @@ export function CreateCalendarModal({
           </div>
         )}
 
-        {error && <p className="text-sm text-red-400">{error}</p>}
+        {error && <p className="text-sm text-error">{error}</p>}
 
         <div className="pt-2">
           <Button

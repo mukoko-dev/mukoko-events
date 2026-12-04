@@ -213,8 +213,8 @@ function ManageEventContent() {
   if (!isOwner) {
     return (
       <div className="max-w-200 mx-auto px-6 py-12 text-center">
-        <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-red-500/10 flex items-center justify-center">
-          <ShieldAlert className="w-8 h-8 text-red-400" />
+        <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-error/10 flex items-center justify-center">
+          <ShieldAlert className="w-8 h-8 text-error" />
         </div>
         <h1 className="text-2xl font-bold mb-4">Access Denied</h1>
         <p className="text-text-secondary mb-6">
@@ -901,7 +901,7 @@ function ManageEventContent() {
                             <button
                               onClick={() => handleReject(registration.id)}
                               aria-label={`Reject ${registration.name}`}
-                              className="w-9 h-9 rounded-full bg-red-500/20 text-red-400 flex items-center justify-center hover:bg-red-500/30 transition-colors"
+                              className="w-9 h-9 rounded-full bg-error/10 text-error flex items-center justify-center hover:bg-error/10 transition-colors"
                             >
                               <X className="w-4 h-4" />
                             </button>
@@ -1265,16 +1265,16 @@ function ManageEventContent() {
             </Card>
 
             {/* Danger Zone */}
-            <Card className="border border-red-500/30">
+            <Card className="border border-error/30">
               <CardHeader>
-                <CardTitle className="text-red-400">Danger Zone</CardTitle>
+                <CardTitle className="text-error">Danger Zone</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
                 <button
                   onClick={() => setShowCancelConfirm(true)}
-                  className="w-full flex items-center gap-3 p-4 rounded-xl bg-elevated hover:bg-red-500/10 text-left transition-colors"
+                  className="w-full flex items-center gap-3 p-4 rounded-xl bg-elevated hover:bg-error/10 text-left transition-colors"
                 >
-                  <X className="w-5 h-5 text-red-400" />
+                  <X className="w-5 h-5 text-error" />
                   <div>
                     <div className="font-medium">Cancel Event</div>
                     <div className="text-sm text-text-secondary">
@@ -1284,11 +1284,11 @@ function ManageEventContent() {
                 </button>
                 <button
                   onClick={() => setShowDeleteConfirm(true)}
-                  className="w-full flex items-center gap-3 p-4 rounded-xl bg-elevated hover:bg-red-500/10 text-left transition-colors"
+                  className="w-full flex items-center gap-3 p-4 rounded-xl bg-elevated hover:bg-error/10 text-left transition-colors"
                 >
-                  <Trash2 className="w-5 h-5 text-red-400" />
+                  <Trash2 className="w-5 h-5 text-error" />
                   <div>
-                    <div className="font-medium text-red-400">Delete Event</div>
+                    <div className="font-medium text-error">Delete Event</div>
                     <div className="text-sm text-text-secondary">
                       Permanently remove this event
                     </div>

@@ -36,7 +36,7 @@ function Change({ change }: { change: number | null }) {
     change > 0
       ? "text-green-400"
       : change < 0
-        ? "text-red-400"
+        ? "text-error"
         : "text-text-tertiary";
   const arrow = change > 0 ? "↑" : change < 0 ? "↓" : "→";
   const words =

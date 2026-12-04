@@ -417,7 +417,7 @@
   --success: #004d40;
   --info: #0047ab;
   --warning: #7a5c00;
-  --error: #b3261e;
+  --error: #701612; /* 9.1:1 on base, 7.6:1 over a 10% error tint — AAA */
   --status-syncing: #1c5962;
   --status-offline: #674c32;
   --status-neutral: #55514b;

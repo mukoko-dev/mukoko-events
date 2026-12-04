@@ -13,8 +13,8 @@ function AuthErrorContent() {
   return (
     <div className="min-h-[70vh] flex items-center justify-center px-4">
       <div className="w-full max-w-md text-center">
-        <div className="w-16 h-16 mx-auto mb-6 rounded-2xl bg-red-500/20 flex items-center justify-center">
-          <AlertCircle className="w-8 h-8 text-red-500" />
+        <div className="w-16 h-16 mx-auto mb-6 rounded-2xl bg-error/10 flex items-center justify-center">
+          <AlertCircle className="w-8 h-8 text-error" />
         </div>
         <h1 className="text-2xl font-semibold mb-3">Authentication Failed</h1>
         <p className="text-text-secondary mb-6">{error}</p>
@@ -37,7 +37,7 @@ export default function AuthErrorPage() {
       fallback={
         <div className="min-h-[70vh] flex items-center justify-center px-4">
           <div className="text-center">
-            <AlertCircle className="w-10 h-10 text-red-500 mx-auto mb-4" />
+            <AlertCircle className="w-10 h-10 text-error mx-auto mb-4" />
             <p className="text-text-secondary">Loading...</p>
           </div>
         </div>

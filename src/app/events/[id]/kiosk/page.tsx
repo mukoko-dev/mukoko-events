@@ -120,7 +120,7 @@ function PairingScreen({
 
         {error ? (
           <div className="mb-8">
-            <p className="text-red-400 mb-4">{error}</p>
+            <p className="text-error mb-4">{error}</p>
             <Button onClick={requestCode}>Try Again</Button>
           </div>
         ) : code ? (

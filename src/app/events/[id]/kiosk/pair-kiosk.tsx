@@ -169,7 +169,7 @@ export function PairKiosk({ eventId }: PairKioskProps) {
         </Button>
       </div>
 
-      {error && <p className="text-sm text-red-400 mt-2">{error}</p>}
+      {error && <p className="text-sm text-error mt-2">{error}</p>}
     </div>
   );
 }
