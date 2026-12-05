@@ -15,7 +15,7 @@ interface StatsCardProps {
 
 const trendConfig = {
   up: { icon: TrendingUp, color: "text-green-400", bg: "bg-green-500/10" },
-  down: { icon: TrendingDown, color: "text-red-400", bg: "bg-red-500/10" },
+  down: { icon: TrendingDown, color: "text-error", bg: "bg-error/10" },
   neutral: { icon: Minus, color: "text-foreground/40", bg: "bg-foreground/5" },
 };
 

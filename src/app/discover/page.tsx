@@ -16,8 +16,18 @@ import {
 const DESCRIPTION =
   "Browse community gatherings on Mukoko Events — by category, by circle, or by city. Find what brings your people together.";
 
+// The page's 1200×630 card from the shared OG template. A page's `openGraph`
+// REPLACES the layout's (Next merges metadata shallowly), so without its own
+// `images` /discover shipped Open Graph tags with no image at all.
+const DISCOVER_OG_IMAGE =
+  "/api/og?type=default&title=Discover&subtitle=" +
+  encodeURIComponent("Gatherings by category, circle and city") +
+  "&url=" +
+  encodeURIComponent(`${SITE_URL.replace(/^https?:\/\//, "")}/discover`);
+
 // The Discover Standard's head (#161): title "<page> · <Service>",
-// canonical, en_GB Open Graph, and WebSite + SearchAction JSON-LD below.
+// canonical, en_GB Open Graph with a 1200×630 image, and WebSite +
+// SearchAction JSON-LD below.
 export const metadata: Metadata = {
   title: { absolute: "Discover · Mukoko Events" },
   description: DESCRIPTION,
@@ -29,6 +39,20 @@ export const metadata: Metadata = {
     siteName: "Mukoko Events",
     locale: "en_GB",
     type: "website",
+    images: [
+      {
+        url: DISCOVER_OG_IMAGE,
+        width: 1200,
+        height: 630,
+        alt: "Discover · Mukoko Events",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Discover · Mukoko Events",
+    description: DESCRIPTION,
+    images: [DISCOVER_OG_IMAGE],
   },
 };
 

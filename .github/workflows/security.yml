@@ -1,0 +1,54 @@
+# Shift-left security checks for this repo (#181).
+#
+# CodeQL runs as GitHub's default setup (repo settings), and secret scanning,
+# push protection and Dependabot security updates are on in the repo settings,
+# so they are not repeated here. Dependency review on pull requests already
+# runs through the org ruleset (nyuchi/.github dependency-review.yml, the
+# "review" check), so it is not repeated either. This workflow adds one gap:
+#
+#   - an `npm audit` of the production tree (high and above) on pull
+#     requests, the merge queue, pushes to main and once a week, so a new
+#     advisory against something already installed shows up even when
+#     nobody touches package.json.
+#
+# Move these to a reusable workflow in nyuchi/.github when the org layer
+# gains one (the owner's direction on 2026-10-07); this file is the per-repo
+# stop-gap.
+
+name: Security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  merge_group:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  npm-audit:
+    name: npm audit (production, high+)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '20'
+
+      # Reads package-lock.json against the advisory database; no install
+      # step, so nothing from the registry runs.
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high

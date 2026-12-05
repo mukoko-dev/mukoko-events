@@ -110,7 +110,7 @@ export function FollowButton({
           : t("calendars.followers", { count: followerCount })}
       </span>
       {error && (
-        <p className="text-sm text-red-400" role="alert">
+        <p className="text-sm text-error" role="alert">
           {error}
         </p>
       )}

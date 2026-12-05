@@ -99,6 +99,7 @@ export function RSVPButton({
       <NyuchiRSVPButton
         status="none"
         price={price?.price ?? 0}
+        currency={price?.priceCurrency}
         spotsRemaining={spotsRemaining ?? undefined}
         onRSVP={() => setShowNamePrompt(true)}
       />
@@ -134,6 +135,7 @@ export function RSVPButton({
               <NyuchiRSVPButton
                 status="none"
                 price={price?.price ?? 0}
+                currency={price?.priceCurrency}
                 spotsRemaining={spotsRemaining ?? undefined}
                 loading={loading}
                 onRSVP={handleRSVP}
@@ -147,8 +149,8 @@ export function RSVPButton({
         </Tooltip>
       </TooltipProvider>
       {error && (
-        <div className="flex items-center gap-2 mt-2 p-2 bg-red-500/10 rounded-lg">
-          <span className="text-red-400 text-sm">{error}</span>
+        <div className="flex items-center gap-2 mt-2 p-2 bg-error/10 rounded-lg">
+          <span className="text-error text-sm">{error}</span>
         </div>
       )}
     </div>

@@ -168,4 +168,63 @@ describe("getMyGravatarUrlAction", () => {
     expect(url).toBeNull();
     expect(findGravatarUrl).not.toHaveBeenCalled();
   });
+
+  it("stores any country's phone number as E.164", async () => {
+    await updateMyProfile({ phoneNumber: "+44 20 7946 0958" });
+    const [, update] = persons.findOneAndUpdate.mock.calls[0];
+    expect(update.$set.phoneNumber).toBe("+442079460958");
+  });
+
+  it("clears the phone number when it is blank", async () => {
+    await updateMyProfile({ phoneNumber: "   " });
+    const [, update] = persons.findOneAndUpdate.mock.calls[0];
+    expect(update.$set.phoneNumber).toBe("");
+  });
+
+  it("normalises numbers from several countries to E.164", async () => {
+    const cases: [string, string][] = [
+      ["+263 77 123 4567", "+263771234567"], // Zimbabwe
+      ["+1 (212) 555-0123", "+12125550123"], // United States
+      ["+81 3-1234-5678", "+81312345678"], // Japan
+      ["+254 712 345678", "+254712345678"], // Kenya
+    ];
+    for (const [input, e164] of cases) {
+      persons.findOneAndUpdate.mockClear();
+      await updateMyProfile({ phoneNumber: input });
+      const [, update] = persons.findOneAndUpdate.mock.calls[0];
+      expect(update.$set.phoneNumber).toBe(e164);
+    }
+  });
+
+  it("reads a national-format number against the phone region it is sent with", async () => {
+    await updateMyProfile({ phoneNumber: "020 7946 0958", phoneRegion: "GB" });
+    const [, update] = persons.findOneAndUpdate.mock.calls[0];
+    expect(update.$set.phoneNumber).toBe("+442079460958");
+    // phoneRegion is a parsing hint only, never stored.
+    expect(update.$set).not.toHaveProperty("phoneRegion");
+  });
+
+  it("prefers the profile country being saved over the phone region", async () => {
+    await updateMyProfile({
+      phoneNumber: "077 123 4567",
+      addressCountry: "Zimbabwe",
+      phoneRegion: "GB",
+    });
+    const [, update] = persons.findOneAndUpdate.mock.calls[0];
+    expect(update.$set.phoneNumber).toBe("+263771234567");
+  });
+
+  it("ignores an unknown phone region and still needs a + number", async () => {
+    await expect(
+      updateMyProfile({ phoneNumber: "020 7946 0958", phoneRegion: "XX" }),
+    ).rejects.toThrow(/international format/i);
+    expect(persons.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it("refuses a phone number libphonenumber can't validate, without writing", async () => {
+    await expect(updateMyProfile({ phoneNumber: "12345" })).rejects.toThrow(
+      /international format/i,
+    );
+    expect(persons.findOneAndUpdate).not.toHaveBeenCalled();
+  });
 });

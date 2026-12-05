@@ -34,6 +34,13 @@ import {
 } from "@/lib/mongo/databases";
 import { isHttpUrl } from "@/lib/security/request";
 import type { EntityDoc, PersonDoc } from "@/lib/mongo/types";
+import { isVerifiedTier } from "@/lib/kweli";
+import {
+  asService,
+  isNyuchiApiConfigured,
+  NyuchiApiError,
+} from "@/lib/nyuchi-api/client";
+import { getEntityVerificationStatus } from "@/lib/nyuchi-api/verification";
 
 export type HostOwnerType = "person" | "organization" | "family";
 
@@ -87,14 +94,32 @@ function classifyOwnerType(entity: EntityDoc): HostOwnerType {
   return "organization";
 }
 
-/** Verification status string from the entity's trust tier, mirroring the
- *  legacy `entity.verification_status` the card checked for "verified". */
-function verificationStatus(entity: EntityDoc): string | null {
+/**
+ * "verified" or null for the host badge (#151).
+ *
+ * The verification pipeline is the source of truth: when Mukoko Events' Nyuchi
+ * API key is set, the entity's public summary from
+ * `GET /v1/verification/status` decides (a proven assurance level). Until the
+ * key is set, or when the pipeline has no answer, the legacy
+ * `bundu.verificationTier` is read with the SAME threshold as the entity
+ * lists (`isVerifiedTier`, tier >= 2); the card used to show "verified" from
+ * tier 1, which disagreed with them. This is a read; nothing is written.
+ */
+async function verificationStatus(entity: EntityDoc): Promise<string | null> {
+  if (isNyuchiApiConfigured()) {
+    try {
+      const status = await getEntityVerificationStatus(asService(), entity._id);
+      if (status) return status.verified ? "verified" : null;
+    } catch (err) {
+      console.error(
+        `[mukoko] verification status unavailable (${err instanceof NyuchiApiError ? err.status : err instanceof Error ? err.name : "error"})`,
+      );
+    }
+  }
   const tier =
     entity.bundu?.verificationTier ??
     entity.bundu?.trustSignals?.verificationTier;
-  if (typeof tier === "number" && tier > 0) return "verified";
-  return null;
+  return isVerifiedTier(tier) ? "verified" : null;
 }
 
 /** Resolve the person to attribute a personal host to: the entity's founder,
@@ -174,7 +199,7 @@ export async function getEventHostCard(
         ? (person?.picture ?? null)
         : entityLogoUrl(entity.logo),
     slug: entity.slug ?? null,
-    verificationStatus: verificationStatus(entity),
+    verificationStatus: await verificationStatus(entity),
     url: entity.url && isHttpUrl(entity.url) ? entity.url : null,
   };
 

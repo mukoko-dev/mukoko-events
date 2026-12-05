@@ -64,11 +64,11 @@ const CONTENT_SECURITY_POLICY = [
   "object-src 'none'",
   "frame-ancestors 'none'",
   "form-action 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://static.cloudflareinsights.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "img-src 'self' data: blob: https: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://*.tile-cyclosm.openstreetmap.fr https://*.tile.opentopomap.org",
   "font-src 'self' data: https://fonts.gstatic.com",
-  `connect-src 'self' ${WORKOS_CONNECT_SRC} https://nominatim.openstreetmap.org https://weather.mukoko.com https://*.mukoko.com`,
+  `connect-src 'self' ${WORKOS_CONNECT_SRC} https://nominatim.openstreetmap.org https://weather.mukoko.com https://*.mukoko.com https://cloudflareinsights.com`,
   "frame-src 'self' https://weather.mukoko.com",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
@@ -90,6 +90,10 @@ const nextConfig: NextConfig = {
   // header — it's free reconnaissance for an attacker and offers no value to
   // legitimate clients.
   poweredByHeader: false,
+  // AGENTS.md is hand-maintained (the repo's agent contract). Without this,
+  // `next dev` regenerates it with a managed docs block whenever it detects a
+  // coding agent.
+  agentRules: false,
   // Client-side Router Cache retention. Several routes are still dynamic (home's
   // own per-request auth split, event-detail, manage, …), where by default a
   // revisit re-fetches the RSC payload from the server on each navigation — which

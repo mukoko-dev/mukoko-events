@@ -119,7 +119,7 @@ export function CategoryModal({
                     variant="ghost"
                     size="sm"
                     onClick={() => removeTag(tag)}
-                    className="hover:text-red-400 p-0 h-auto min-h-0"
+                    className="hover:text-error p-0 h-auto min-h-0"
                   >
                     <X className="w-4 h-4" />
                   </Button>

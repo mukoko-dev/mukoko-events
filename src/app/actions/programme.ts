@@ -11,7 +11,8 @@
  *
  * Programme items are public, schedule-style metadata surfaced on the public
  * event detail page (lineup / order of service / menu / schedule), so this read
- * is unauthenticated by design — it mirrors the previous RLS-public policy.
+ * is unauthenticated by design for a public event. A draft or archived event's
+ * programme is returned to its hosts only (#196).
  * Performer labels are resolved from `performerEntityIds` → `entity.entities`
  * in a single batched `$in` query to avoid N+1 fan-out.
  */
@@ -22,6 +23,8 @@ import {
   programmeItemsCollection,
 } from "@/lib/mongo/databases";
 import type { ProgrammeItemDoc } from "@/lib/mongo/types";
+import { getEventByIdOrSlug } from "@/lib/mongo/events";
+import { canManageEventAction } from "@/app/actions/host-registrations";
 
 /**
  * UI shape consumed by EventSpecifics. Intentionally serialisable (ISO strings,
@@ -58,8 +61,14 @@ function isoOrNull(value: Date | null | undefined): string | null {
 export async function listProgrammeItems(
   eventId: string,
 ): Promise<ProgrammeItem[]> {
-  const id = eventId?.trim();
-  if (!id) return [];
+  const id = typeof eventId === "string" ? eventId.trim() : "";
+  if (!id || id.length > 200) return [];
+
+  // A server action is a public endpoint: the programme of a draft or
+  // archived event is for its hosts only, the same gate as the event itself
+  // (`findEventAction`, #196). A missing event reads as "no programme".
+  const visible = await getEventByIdOrSlug(id, { publicOnly: true });
+  if (!visible && !(await canManageEventAction(id))) return [];
 
   const col = await programmeItemsCollection();
   const docs = await col

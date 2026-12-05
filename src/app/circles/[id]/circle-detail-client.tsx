@@ -344,7 +344,7 @@ export default function CircleDetailClient({
 
           {error && (
             <div
-              className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-sm text-red-400"
+              className="mb-4 p-3 rounded-xl bg-error/10 border border-error/30 text-sm text-error"
               role="alert"
             >
               {error}

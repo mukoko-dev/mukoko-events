@@ -16,13 +16,15 @@ vi.mock("@/lib/mongo/engagement", () => ({
   getHostReputation: vi.fn(),
   getEntityReviews: vi.fn(),
   submitEventReview: vi.fn(),
-  markReviewHelpful: vi.fn(),
+  markReviewHelpful: (...a: unknown[]) => markReviewHelpful(...a),
 }));
+const markReviewHelpful = vi.fn();
 vi.mock("@/lib/mongo/entities", () => ({ ensureHostEntityForPerson: vi.fn() }));
 
 import {
   getUserReferralCodeAction,
   generateUserReferralCodeAction,
+  markReviewHelpfulAction,
 } from "./engagement";
 
 const code = { code: "ABC", totalReferrals: 2, totalConversions: 1 };
@@ -49,5 +51,26 @@ describe("referral code actions are for the signed-in person only", () => {
     expect(await getUserReferralCodeAction("p1")).toBeNull();
     expect(await generateUserReferralCodeAction("p1")).toEqual({ code: "" });
     expect(getUserReferralCode).not.toHaveBeenCalled();
+  });
+});
+
+describe("markReviewHelpfulAction (#196)", () => {
+  it("does nothing when signed out", async () => {
+    resolveViewerPersonId.mockResolvedValue(null);
+    expect(await markReviewHelpfulAction("r1")).toEqual({ message: "ok" });
+    expect(markReviewHelpful).not.toHaveBeenCalled();
+  });
+
+  it("ignores a malformed id without a lookup", async () => {
+    resolveViewerPersonId.mockResolvedValue("p1");
+    await markReviewHelpfulAction("x".repeat(201));
+    await markReviewHelpfulAction(42 as unknown as string);
+    expect(markReviewHelpful).not.toHaveBeenCalled();
+  });
+
+  it("passes the signed-in voter so the author's own vote is excluded", async () => {
+    resolveViewerPersonId.mockResolvedValue("p1");
+    await markReviewHelpfulAction("r1");
+    expect(markReviewHelpful).toHaveBeenCalledWith("r1", "p1");
   });
 });

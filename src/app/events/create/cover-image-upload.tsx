@@ -38,14 +38,15 @@ export function CoverImageUpload({
             Remove Image
           </Button>
         ) : (
-          <label className="flex items-center gap-2 bg-white/20 hover:bg-white/30 active:bg-white/40 text-white px-4 py-2 rounded-xl backdrop-blur-sm cursor-pointer transition-colors">
-            <ImagePlus className="w-4 h-4" />
+          <label className="flex items-center gap-2 bg-white/20 hover:bg-white/30 active:bg-white/40 text-white px-4 py-2 rounded-xl backdrop-blur-sm cursor-pointer transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-white">
+            <ImagePlus className="w-4 h-4" aria-hidden />
             Upload Cover Image
+            {/* sr-only, not display:none, so the picker is keyboard-reachable. */}
             <input
               type="file"
               accept="image/*"
               onChange={onImageUpload}
-              className="hidden"
+              className="sr-only"
             />
           </label>
         )}

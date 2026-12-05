@@ -25,8 +25,7 @@ Mukoko Events uses **continuous deployment** with manual version tags for milest
 ## Deployment
 
 - **Preview** — every pull request gets an isolated preview deployment so changes can be reviewed in a running environment.
-- **Staging** — pull requests target `staging`; every merge there is tagged as the next patch.
-- **Production** — `main`, reached through the release PR from `staging`. Merging to `main` deploys to production automatically.
+- **Production** — `main`, the only long-lived branch (trunk-based; `staging` was retired in #217). Pull requests target `main` and land as squash merges through the merge queue. Every merge to `main` deploys to production and is tagged as a release from its PR title.
 - **Rollback** — previous deployments can be promoted again from the hosting dashboard if a release needs to be reverted.
 
 Anything stack- or environment-specific (bindings, secrets, data ownership) is documented in **[CLAUDE.md](./CLAUDE.md)**, which is kept current as the architecture evolves.
@@ -74,12 +73,12 @@ We follow [Semantic Versioning](https://semver.org/):
 
 For a critical production issue:
 
-1. Fix it on `staging` first (a `hotfix/<description>` branch, PR into `staging`).
+1. Branch off `main` (`hotfix/<description>`) and open a PR into `main`.
 2. Make the smallest change that fixes it.
 3. Add a test that covers the fix.
-4. Ship it to `main` through the release PR from `staging`.
+4. Land it through the merge queue (squash).
 5. Confirm the production deployment.
-6. Tag a patch release.
+6. Check the release tag the merge created.
 
 ## Pre-release checklist
 

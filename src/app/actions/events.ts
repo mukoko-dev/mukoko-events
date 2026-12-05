@@ -29,6 +29,7 @@ import {
   getCalendarById,
 } from "@/lib/mongo/calendars";
 import { indexEventEmbedding } from "@/lib/ai/event-index";
+import { isCircleOwnedBy } from "@/lib/circles";
 import { syncPersonFromWorkos, type SyncPersonInput } from "@/lib/mongo/users";
 import { mapEventDocToApi } from "@/lib/mongo/mappers";
 import {
@@ -46,7 +47,8 @@ const MAX_DESCRIPTION_LENGTH = 5000;
 
 export interface CreateEventActionInput {
   name: string;
-  description: string;
+  /** Optional: quick create publishes without one; add it later on edit. */
+  description?: string | null;
   /** ISO 8601 start instant. */
   startDate: string;
   /** ISO 8601 end instant; defaults to start + 1h when omitted. */
@@ -227,6 +229,11 @@ export async function createEventForPerson(
   }
 
   const id = newId();
+  // An in-person event with no venue yet is "to be announced": quick create
+  // lets a host publish before the place is confirmed. The schema.org Place
+  // stays (attendance is still offline); the flag makes the intent explicit
+  // for readers and the post-publish checklist.
+  const locationTba = !input.isOnline && !input.venue?.trim();
   const location = input.isOnline
     ? {
         "@type": "VirtualLocation",
@@ -298,6 +305,7 @@ export async function createEventForPerson(
       requiresApproval: Boolean(input.requiresApproval),
       coverGradient: input.coverGradient ?? null,
       category: input.category ?? null,
+      locationTba,
       // Short, human-friendly share code powering /e/<code>. 7 chars from the
       // Crockford-ish alphabet (~34 bits) — resolved by getEventByIdOrSlug.
       shortCode: shortLinkSlug(7),
@@ -371,6 +379,12 @@ export interface UpdateEventInput {
    * calendar it's currently on. Omit to leave the calendar attachment as-is.
    */
   calendarId?: string | null;
+  /**
+   * Show the event on one of the host's own circles (events.events.circleId),
+   * or `null` to take it off. Omit to leave it as-is. Only a circle the acting
+   * person owns may be set.
+   */
+  circleId?: string | null;
 }
 
 /**
@@ -424,8 +438,19 @@ export async function updateEventForPerson(
     }
   }
 
+  // Circle link — validated before any write so a bad id changes nothing.
+  if (patch.circleId) {
+    if (!(await isCircleOwnedBy(patch.circleId, person._id))) {
+      throw new Error("You can only share events with circles you own.");
+    }
+  }
+
   const set: Record<string, unknown> = { updatedAt: new Date() };
   let contentChanged = false;
+
+  if (patch.circleId !== undefined) {
+    set.circleId = patch.circleId || null;
+  }
 
   if (patch.name !== undefined) {
     const name = patch.name.trim();
@@ -538,6 +563,7 @@ export async function updateEventForPerson(
           timezone: patch.timezone ?? undefined,
         };
     set.placeId = patch.isOnline ? null : patch.placeId?.trim() || null;
+    set["mukoko.locationTba"] = !patch.isOnline && !patch.venue?.trim();
     contentChanged = true;
   }
 

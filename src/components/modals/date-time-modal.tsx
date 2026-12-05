@@ -105,12 +105,12 @@ export function DateTimeModal({
               type="time"
               value={endTime}
               onChange={(e) => setEndTime(e.target.value)}
-              className={`w-full px-4 py-3 bg-surface text-foreground [color-scheme:light_dark] rounded-xl border border-border outline-none text-base ${timeError ? "ring-2 ring-red-500/50" : ""}`}
+              className={`w-full px-4 py-3 bg-surface text-foreground [color-scheme:light_dark] rounded-xl border border-border outline-none text-base ${timeError ? "ring-2 ring-error/50" : ""}`}
             />
           </div>
         </div>
         {timeError && (
-          <p className="text-sm text-red-400">
+          <p className="text-sm text-error">
             End time must be after start time
           </p>
         )}

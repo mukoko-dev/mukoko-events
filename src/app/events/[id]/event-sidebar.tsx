@@ -131,7 +131,7 @@ function WaitlistControl({ eventId }: { eventId: string }) {
           </Button>
         </Link>
       )}
-      {error && <p className="text-xs text-red-400 mt-2">{error}</p>}
+      {error && <p className="text-xs text-error mt-2">{error}</p>}
     </div>
   );
 }
@@ -178,7 +178,7 @@ export function EventSidebar({ event, reviewStats }: EventSidebarProps) {
               {spotsLeft !== null &&
                 spotsLeft > 0 &&
                 spotsLeft < event.maximumAttendeeCapacity * 0.2 && (
-                  <p className="text-xs text-red-400 mt-2">
+                  <p className="text-xs text-error mt-2">
                     Only {spotsLeft} spots left!
                   </p>
                 )}

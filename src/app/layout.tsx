@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Noto_Sans, Noto_Serif, JetBrains_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
+import { CloudflareWebAnalytics } from "@/components/analytics/cloudflare-web-analytics";
 import "./globals.css";
 
 const notoSans = Noto_Sans({
@@ -66,7 +67,7 @@ export const metadata: Metadata = {
     template: "%s | Mukoko Events",
   },
   description:
-    "Discover events and gatherings across Africa. Mukoko Events connects communities through cultural celebrations, tech meetups, music festivals, and more. A Mukoko product.",
+    "Discover and host community gatherings, from Harare to London and anywhere your people are. Built in Africa, open to every community: cultural celebrations, faith gatherings, tech meetups, music and family days. A Mukoko product.",
   keywords: [
     "events",
     "gatherings",
@@ -114,7 +115,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Mukoko Events - Together we gather, together we grow",
     description:
-      "Discover events and gatherings across Africa. Connect with your community and celebrate together.",
+      "Find your people and host gatherings anywhere. Built in Africa, open to every community.",
     type: "website",
     locale: "en_US",
     url: SITE_URL,
@@ -124,7 +125,7 @@ export const metadata: Metadata = {
         url: DEFAULT_OG_IMAGE,
         width: 1200,
         height: 630,
-        alt: "Mukoko Events - African Events Platform",
+        alt: "Mukoko Events - community gatherings, built in Africa, open to everyone",
       },
     ],
   },
@@ -132,7 +133,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Mukoko Events - Together we gather, together we grow",
     description:
-      "Discover events and gatherings across Africa. A Mukoko product.",
+      "Find your people and host gatherings anywhere. Built in Africa, open to every community. A Mukoko product.",
     site: "@mukoko", // TODO(owner): confirm the Mukoko Events handle
     creator: "@mukoko_app",
     images: [DEFAULT_OG_IMAGE],
@@ -278,6 +279,7 @@ export default function RootLayout({
           </WorkOSProvider>
         </ErrorBoundary>
         <Analytics />
+        <CloudflareWebAnalytics />
         <Toaster />
         <ServiceWorkerRegister />
         {/* Intercom only mounts on support pages (/help, /contact, /support). */}

@@ -71,17 +71,17 @@ npm run test:run   # Vitest, run once (~682 tests)
 
 ## Workflow
 
-- **Target `staging`.** Branch off `staging` as `claude/<topic>-<slug>` (or
-  `feat/…`, `fix/…`, `docs/…`) and open every PR into `staging`. Each merge
-  into `staging` is tagged as the next patch. `staging` reaches `main`
-  (production) only through a release branch the owner lands through the merge
-  queue (see "Merging and releases"), and a production hotfix goes the same
-  way. **Never delete `staging`.**
+- **Trunk-based on `main`.** `main` is the only long-lived branch (`staging`
+  was retired in #217). Branch off `main` as `claude/<topic>-<slug>` (or
+  `feat/…`, `fix/…`, `docs/…`) and open every PR into `main`. It lands as a
+  squash merge through the merge queue, and every merge to `main` is a release,
+  tagged automatically (see "Merging and releases"). A production hotfix goes
+  the same way.
 - **Big PR, focused commits** — the Nyuchi house style. Related work lands in
   **one** pull request as a sequence of independently readable commits. Don't
   open a second PR for "just one more cleanup" — append a commit to the active
   branch.
-- Open the PR as a **draft** against `staging`, mirror
+- Open the PR as a **draft** against `main`, mirror
   [`.github/pull_request_template.md`](./.github/pull_request_template.md), and
   **assign `bryanfawcett`**.
 - CI must be green (lint + build + tests + CodeQL) and the Vercel preview Ready

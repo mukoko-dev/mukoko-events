@@ -143,6 +143,7 @@ export function RegistrationPanel({
         className="border-0 bg-transparent p-0"
         label={isFree ? "Registration" : "Tickets"}
         tiers={tiers}
+        currency={price?.priceCurrency}
         quantity={quantity}
         min={1}
         max={max}
@@ -154,8 +155,8 @@ export function RegistrationPanel({
         }
       />
       {error && (
-        <div className="mt-2 rounded-lg bg-red-500/10 p-2">
-          <span className="text-sm text-red-400">{error}</span>
+        <div className="mt-2 rounded-lg bg-error/10 p-2">
+          <span className="text-sm text-error">{error}</span>
         </div>
       )}
     </div>
